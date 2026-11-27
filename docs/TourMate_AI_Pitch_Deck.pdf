@@ -1,0 +1,177 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R 10 0 R] /Count 4 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 1021 >>
+stream
+BT
+/F1 18 Tf
+54 740 Td
+(TourMate AI ? Slide 1: Problem & Solution) Tj
+/F1 11 Tf
+0 -32 Td
+(PROBLEM:) Tj
+0 -18 Td
+(- Travelers across India \(layovers, students, regional-language speakers, families\) struggle to turn) Tj
+0 -18 Td
+(  short 1-to-6 hour windows or tight budgets into safe, stress-free local trips.) Tj
+0 -18 Td
+(- Existing apps are text-heavy, English-only, miss local bus-board scripts, ignore strict return) Tj
+0 -18 Td
+(  deadlines \(risking missed night buses/trains\), and omit safety/dress-code intelligence.) Tj
+0 -18 Td
+() Tj
+0 -18 Td
+(SOLUTION ? TourMate AI:) Tj
+0 -18 Td
+(- Voice-first, multilingual AI companion \(Tamil, English, Hindi, Telugu, Malayalam, Kannada\).) Tj
+0 -18 Td
+(- Free Time Return-Buffer Guard: guarantees stops finish before bus/train/meeting deadlines.) Tj
+0 -18 Td
+(- Bilingual Dual-Script Cards + full-screen 'Show to Driver / Conductor' bus-board card.) Tj
+0 -18 Td
+(- Budget Optimizer: outskirts stay savings, group-size vehicle match, and crowd balancing.) Tj
+0 -18 Td
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 916 >>
+stream
+BT
+/F1 18 Tf
+54 740 Td
+(TourMate AI ? Slide 2: Who It Is For & Market Size) Tj
+/F1 11 Tf
+0 -32 Td
+(TARGET USERS:) Tj
+0 -18 Td
+(1. Business & Intercity Layover Travelers: 2-to-6 hour gaps between meetings and night buses/trains.) Tj
+0 -18 Td
+(2. Budget Students, Youth & Families: 1-to-3 day trips with fair UPI bill splitting and outskirts stays.) Tj
+0 -18 Td
+(3. Regional-Language & Senior Travelers: Hands-free voice mode, dual scripts, large text, SOS tools.) Tj
+0 -18 Td
+() Tj
+0 -18 Td
+(MARKET OPPORTUNITY \(INDIA\):) Tj
+0 -18 Td
+(- 2.5+ billion domestic tourist visits per year across India.) Tj
+0 -18 Td
+(- 650M+ smartphone users, majority preferring regional Indian languages and voice-first UX.) Tj
+0 -18 Td
+(- Initial beachhead: South India intercity bus/rail corridor \(Coimbatore, Madurai, Kodaikanal,) Tj
+0 -18 Td
+(  Chennai, Bengaluru\) serving 15M+ monthly intercity transit passengers.) Tj
+0 -18 Td
+ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 1147 >>
+stream
+BT
+/F1 18 Tf
+54 740 Td
+(TourMate AI ? Slide 3: Dependencies & Cost / Outage Resilience) Tj
+/F1 11 Tf
+0 -32 Td
+(SERVICES & MODELS USED:) Tj
+0 -18 Td
+(- Voice I/O: On-device Android SpeechRecognizer & TextToSpeech \(zero per-call cost\).) Tj
+0 -18 Td
+(- AI Reasoning: Firebase AI Logic \(gemini-3.8-flash primary + gemini-3.5-flash-lite fallback\).) Tj
+0 -18 Td
+(- On-Device OCR & Translation: Google ML Kit \(free, runs offline after model download\).) Tj
+0 -18 Td
+(- Weather & Backend: Keyless Open-Meteo API, Cloud Firestore, Room SQLite offline cache.) Tj
+0 -18 Td
+(- Optional Enrichment: Google Maps/Places/Routes APIs & YouTube Data API v3.) Tj
+0 -18 Td
+() Tj
+0 -18 Td
+(IF SERVICES GET COSTLY OR STOP WORKING:) Tj
+0 -18 Td
+(- Model overload/cost spike: auto-retry & fallback to fast/low-cost gemini-3.5-flash-lite.) Tj
+0 -18 Td
+(- Full AI/network outage: deterministic ReturnTimeSafetyEngine + BudgetOptimizerEngine + Room) Tj
+0 -18 Td
+(  cached city data generate complete, safe itineraries offline with zero cloud calls.) Tj
+0 -18 Td
+(- Missing Maps/YouTube keys: app starts cleanly and uses GPS coordinates & curated guides.) Tj
+0 -18 Td
+ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 11 0 R >>
+endobj
+11 0 obj
+<< /Length 915 >>
+stream
+BT
+/F1 18 Tf
+54 740 Td
+(TourMate AI ? Slide 4: Launch & Growth Plan) Tj
+/F1 11 Tf
+0 -32 Td
+(PHASE 1 ? Intercity Corridor & Campus Pilot \(Weeks 1-4\):) Tj
+0 -18 Td
+(- Launch with college travel clubs and daily commuters on Coimbatore - Kodaikanal - Madurai.) Tj
+0 -18 Td
+(- Onboard eco-friendly outskirts homestays \(Vadavalli, Poombarai, Thiruparankundram\).) Tj
+0 -18 Td
+() Tj
+0 -18 Td
+(PHASE 2 ? Viral Regional & Transit Loops \(Months 2-4\):) Tj
+0 -18 Td
+(- Place 'Free Time Gap' QR standees at major bus stands \(Gandhipuram, Periyar\).) Tj
+0 -18 Td
+(- WhatsApp shareable 'Trip Recap & Group Expense Split' links drive organic peer invites.) Tj
+0 -18 Td
+() Tj
+0 -18 Td
+(PHASE 3 ? Monetization \(Months 5+\):) Tj
+0 -18 Td
+(- Keep core voice planner and UPI bill splits free for retention.) Tj
+0 -18 Td
+(- Revenue via affiliate referrals for TNSTC/RedBus/IRCTC, outskirts stays, and bike rentals.) Tj
+0 -18 Td
+ET
+endstream
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000134 00000 n 
+0000000204 00000 n 
+0000000330 00000 n 
+0000001403 00000 n 
+0000001529 00000 n 
+0000002496 00000 n 
+0000002622 00000 n 
+0000003821 00000 n 
+0000003949 00000 n 
+trailer
+<< /Size 12 /Root 1 0 R >>
+startxref
+4916
+%%EOF

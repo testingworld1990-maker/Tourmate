@@ -1,0 +1,11 @@
+services:
+  tourmate-ai:
+    build: .
+    container_name: tourmate-ai-app
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - MAPS_API_KEY=${MAPS_API_KEY:-}
+      - YOUTUBE_API_KEY=${YOUTUBE_API_KEY:-}
+    restart: unless-stopped

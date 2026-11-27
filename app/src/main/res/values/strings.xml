@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">TourMate AI</string>
+    <string name="widget_title">TourMate Next Stop</string>
+    <string name="widget_default_stop">Marudhamalai Temple • மருதமலை</string>
+    <string name="widget_default_leave_by">Leave by 6:45 PM for Gandhipuram</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sos_emergency_label">Emergency SOS</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "TourMate AI",
+  "description": "Voice-first multilingual travel companion for India with smart time-safe itineraries, budget optimization, live alerts, and offline safety.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TourMate AI — Voice-First India Travel Companion</title>
+  <style>
+    :root {
+      --bg: #f6f8f7; --card: #ffffff; --primary: #0a5c5e; --primary-soft: #dff4f4;
+      --accent: #b55400; --text: #18201f; --muted: #54615f; --safe: #1a7f4b; --danger: #ba1a1a;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header { background: linear-gradient(135deg, #0a4d4e, #127375); color: #fff; padding: 24px 20px; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 20px; display: grid; gap: 16px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .card { background: var(--card); border-radius: 18px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    button, select, input { font-size: 14px; padding: 10px 14px; border-radius: 12px; border: 1px solid #cbd5d3; }
+    button { background: var(--primary); color: #fff; border: none; cursor: pointer; font-weight: 600; }
+    button.secondary { background: var(--primary-soft); color: var(--primary); }
+    button.danger { background: var(--danger); }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--primary-soft); color: var(--primary); }
+    .safe { background: #dcf5e7; color: var(--safe); }
+    .bilingual { background: #eef7f7; border-left: 4px solid var(--primary); padding: 10px 12px; border-radius: 8px; margin: 8px 0; }
+    dialog { border: none; border-radius: 22px; padding: 24px; max-width: 480px; width: 92%; background: #0a4d4e; color: #fff; }
+    dialog::backdrop { background: rgba(0,0,0,0.65); }
+  </style>
+</head>
+<body>
+<header>
+  <div class="wrap" style="padding:0;">
+    <div class="row" style="justify-content:space-between;">
+      <div>
+        <span class="badge" style="background:#ffb870;color:#2d1600;">Voice-First Multilingual Companion</span>
+        <h1 style="margin:8px 0 4px;">TourMate AI</h1>
+        <p style="margin:0;opacity:0.9;">Turn any 1-hour layover or 3-day leave into a safe, budget-smart Indian trip.</p>
+      </div>
+      <div class="row">
+        <select id="langSelect" aria-label="Preferred Language">
+          <option value="ta">தமிழ் (Tamil)</option>
+          <option value="en" selected>English</option>
+          <option value="hi">हिन्दी (Hindi)</option>
+        </select>
+        <button id="speakBtn" class="secondary">Speak Summary</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card">
+    <div class="row" style="justify-content:space-between;">
+      <h2 style="margin:0;">Free Time Gap &amp; Return-Time Guard</h2>
+      <span id="keyStatus" class="badge">Checking configuration...</span>
+    </div>
+    <p style="color:var(--muted);">Never miss your night bus, train, or meeting — every stop fits strictly inside your return window with a 45-minute safety buffer.</p>
+
+    <div class="row" style="margin-bottom:12px;">
+      <label>City <select id="citySelect">
+        <option value="coimbatore">Coimbatore (கோயம்புத்தூர்)</option>
+        <option value="kodaikanal">Kodaikanal (கொடைக்கானல்)</option>
+        <option value="madurai">Madurai (மதுரை)</option>
+      </select></label>
+      <label>Free From <input id="startHour" type="number" min="6" max="20" value="14" style="width:76px;" />:00</label>
+      <label>Bus/Train At <input id="returnHour" type="number" min="10" max="23" value="20" style="width:76px;" />:00</label>
+      <label>Budget ₹ <input id="budgetInput" type="number" min="200" max="20000" value="1500" style="width:96px;" /></label>
+      <label>Group <input id="groupInput" type="number" min="1" max="15" value="2" style="width:70px;" /></label>
+      <button id="planBtn">Build Safe Plan</button>
+    </div>
+
+    <div class="row">
+      <span style="font-size:13px;color:var(--muted);">Instant Re-Plan:</span>
+      <button class="secondary replanBtn" data-trigger="TIRED">I'm tired</button>
+      <button class="secondary replanBtn" data-trigger="RAINING">It started raining</button>
+      <button class="secondary replanBtn" data-trigger="BUDGET_OVER">Budget is over</button>
+      <button class="secondary replanBtn" data-trigger="BUS_DELAYED">Bus delayed 2 hours</button>
+    </div>
+  </section>
+
+  <section id="summaryBanner" class="card" style="background:#dff4f4;"></section>
+
+  <section id="stopsGrid" class="grid"></section>
+
+  <section class="grid">
+    <div class="card" id="budgetCard"></div>
+    <div class="card" id="weatherCard"></div>
+    <div class="card">
+      <h3 style="margin-top:0;">Safety &amp; Emergency Helplines (Offline Ready)</h3>
+      <p id="safetyScores" style="font-weight:700;"></p>
+      <ul style="padding-left:18px;margin:8px 0;">
+        <li>All-in-One India Emergency: <strong>112</strong></li>
+        <li>Women Helpline: <strong>181</strong></li>
+        <li>Ambulance: <strong>108</strong> • Railway: <strong>139</strong></li>
+      </ul>
+      <button class="danger" onclick="alert('SOS live coordinates ready to share with emergency contact.')">SOS Live Share Preview</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3 style="margin-top:0;">Full Android Jetpack Compose App Included</h3>
+    <p style="margin:0;color:var(--muted);">
+      This repository ships the complete native Android Kotlin + Jetpack Compose application (<code>app/src/main/java/com/example/</code>) featuring Firebase AI Logic (<code>gemini-3.8-flash</code> + <code>gemini-3.5-flash-lite</code>), Cloud Firestore with Google Sign-In, Room offline caching, CameraX + ML Kit OCR translation, Google Maps Compose, group UPI bill splitting, and a home-screen widget.
+    </p>
+  </section>
+</main>
+
+<dialog id="driverDialog">
+  <div style="text-align:center;">
+    <div style="color:#ffb74d;font-size:12px;font-weight:700;letter-spacing:1px;">SHOW TO DRIVER / CONDUCTOR</div>
+    <h2 id="dlgLocal" style="font-size:30px;margin:16px 0 6px;"></h2>
+    <div id="dlgUser" style="font-size:18px;color:#ffdcbe;margin-bottom:14px;"></div>
+    <div style="background:#073637;padding:14px;border-radius:14px;margin-bottom:16px;">
+      <div style="color:#ffb74d;font-size:11px;">BUS BOARD / ROUTE</div>
+      <div id="dlgBus" style="font-size:20px;font-weight:700;margin-top:4px;"></div>
+    </div>
+    <button onclick="document.getElementById('driverDialog').close()">Close Driver Card</button>
+  </div>
+</dialog>
+
+<script>
+let currentTrigger = "";
+let latestPlan = null;
+
+async function loadStatus() {
+  const res = await fetch("/api/status");
+  const data = await res.json();
+  const mapsOk = data.keys.MAPS_API_KEY === "configured";
+  document.getElementById("keyStatus").textContent = mapsOk
+    ? "Live API Keys Configured"
+    : "No Secret Keys Required • Offline & Keyless Live Weather Active";
+}
+
+async function refreshPlan() {
+  const city = document.getElementById("citySelect").value;
+  const startHour = document.getElementById("startHour").value;
+  const returnHour = document.getElementById("returnHour").value;
+  const budget = document.getElementById("budgetInput").value;
+  const group = document.getElementById("groupInput").value;
+  const q = new URLSearchParams({ city, startHour, returnHour, budget, group, trigger: currentTrigger });
+  const res = await fetch("/api/plan?" + q.toString());
+  latestPlan = await res.json();
+  renderPlan();
+}
+
+function renderPlan() {
+  if (!latestPlan) return;
+  const lang = document.getElementById("langSelect").value;
+  const { city, leaveByLabel, mustReturnByLabel, scheduled, totalSpend, staySavings, vehicleTip, weather } = latestPlan;
+
+  document.getElementById("summaryBanner").innerHTML = `
+    <div class="row" style="justify-content:space-between;">
+      <div>
+        <strong>${city.name} (${city.local[lang] || city.local.ta})</strong> — Must return to <strong>${city.hub[lang] || city.hub.en}</strong> by <strong>${mustReturnByLabel}</strong>
+      </div>
+      <span class="badge safe">Leave final stop by ${leaveByLabel} (45m buffer)</span>
+    </div>
+  `;
+
+  document.getElementById("stopsGrid").innerHTML = scheduled.length === 0
+    ? `<div class="card">No stops fit safely inside your time/budget buffer. Adjust departure time or budget.</div>`
+    : scheduled.map((s) => `
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <span class="badge">${s.startLabel} – ${s.endLabel}</span>
+          <span class="badge safe">Est ₹${s.totalStopCost}</span>
+        </div>
+        <div class="bilingual">
+          <div style="font-weight:700;">${s[lang] || s.en}</div>
+          <div style="color:var(--primary);font-weight:700;">${s.ta} • ${s.hi}</div>
+        </div>
+        <p style="font-size:13px;margin:6px 0;"><strong>Dress:</strong> ${s.dress}</p>
+        <p style="font-size:13px;margin:6px 0;color:var(--safe);"><strong>Offbeat Gem (${s.offbeat}%):</strong> ${s.gem}</p>
+        <button onclick='openDriverCard(${JSON.stringify(s)})'>Show to Driver</button>
+      </div>
+    `).join("");
+
+  document.getElementById("budgetCard").innerHTML = `
+    <h3 style="margin-top:0;">Budget &amp; Transport Optimizer</h3>
+    <p><strong>Planned Stop Spend:</strong> ₹${totalSpend}</p>
+    <p><strong>Group Ride Match:</strong> ${vehicleTip}</p>
+    <p style="color:var(--safe);font-weight:600;">Stay in outskirts (${city.stays[0].name}) to save ₹${staySavings}/night vs city center!</p>
+  `;
+
+  document.getElementById("weatherCard").innerHTML = `
+    <h3 style="margin-top:0;">Weather (${weather.source})</h3>
+    ${weather.hours.map((h) => `<div>${h.time}: <strong>${h.temp}°C</strong> (${h.rain}% rain chance)</div>`).join("")}
+  `;
+
+  document.getElementById("safetyScores").textContent =
+    `${city.name}: Day Safety ${city.safetyDay}/100 • Night Safety ${city.safetyNight}/100`;
+}
+
+function openDriverCard(stop) {
+  const lang = document.getElementById("langSelect").value;
+  document.getElementById("dlgLocal").textContent = stop.ta;
+  document.getElementById("dlgUser").textContent = stop[lang] || stop.en;
+  document.getElementById("dlgBus").textContent = `${stop.busTa} (${stop.busEn})`;
+  document.getElementById("driverDialog").showModal();
+}
+
+document.getElementById("planBtn").addEventListener("click", () => { currentTrigger = ""; refreshPlan(); });
+document.getElementById("langSelect").addEventListener("change", renderPlan);
+document.querySelectorAll(".replanBtn").forEach((btn) => {
+  btn.addEventListener("click", () => { currentTrigger = btn.dataset.trigger; refreshPlan(); });
+});
+document.getElementById("speakBtn").addEventListener("click", () => {
+  if (!latestPlan || !("speechSynthesis" in window)) return;
+  const text = `TourMate plan for ${latestPlan.city.name}. Leave your final stop by ${latestPlan.leaveByLabel} to catch your transport before ${latestPlan.mustReturnByLabel}.`;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+});
+
+loadStatus();
+refreshPlan();
+</script>
+</body>
+</html>

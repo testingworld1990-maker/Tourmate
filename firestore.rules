@@ -1,0 +1,376 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+
+    function isValidLanguage(lang) {
+      return lang in ['ta', 'en', 'hi', 'te', 'ml', 'kn'];
+    }
+
+    function isValidBudgetTier(tier) {
+      return tier in ['BUDGET', 'MID_RANGE', 'COMFORT'];
+    }
+
+    function isValidStringList(listVal, maxLen) {
+      return listVal is list && listVal.size() <= maxLen && (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    // --- ENTITY VALIDATORS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.preferredLanguage is string && isValidLanguage(data.preferredLanguage) &&
+             data.budgetTier is string && isValidBudgetTier(data.budgetTier) &&
+             (!('hometown' in data) || (data.hometown is string && data.hometown.size() <= 80)) &&
+             (!('educationOrRole' in data) || (data.educationOrRole is string && data.educationOrRole.size() <= 80)) &&
+             isValidStringList(data.interests, 10) &&
+             (!('emergencyContactName' in data) || (data.emergencyContactName is string && data.emergencyContactName.size() <= 80)) &&
+             (!('emergencyContactPhone' in data) || (data.emergencyContactPhone is string && data.emergencyContactPhone.size() <= 20)) &&
+             data.personalizationConsent is bool &&
+             (!('seniorFriendlyMode' in data) || data.seniorFriendlyMode is bool) &&
+             (!('largeTextMode' in data) || data.largeTextMode is bool) &&
+             (!('wheelchairOnlyFilter' in data) || data.wheelchairOnlyFilter is bool) &&
+             (!('lowBandwidthMode' in data) || data.lowBandwidthMode is bool) &&
+             (!('voiceEnabled' in data) || data.voiceEnabled is bool) &&
+             data.onboardingDone is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSavedTrip(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.origin is string && data.origin.size() >= 1 && data.origin.size() <= 80 &&
+             data.destination is string && data.destination.size() >= 1 && data.destination.size() <= 80 &&
+             (!('destinationLocalName' in data) || (data.destinationLocalName is string && data.destinationLocalName.size() <= 120)) &&
+             data.mode in ['FREE_TIME', 'SINGLE_DAY', 'MULTI_DAY'] &&
+             data.durationLabel is string && data.durationLabel.size() >= 1 && data.durationLabel.size() <= 40 &&
+             data.budgetInr is int && data.budgetInr >= 0 && data.budgetInr <= 10000000 &&
+             data.estimatedSpendInr is int && data.estimatedSpendInr >= 0 && data.estimatedSpendInr <= 10000000 &&
+             data.groupSize is int && data.groupSize >= 1 && data.groupSize <= 50 &&
+             (!('mustReturnByLabel' in data) || (data.mustReturnByLabel is string && data.mustReturnByLabel.size() <= 60)) &&
+             data.safetyScore is int && data.safetyScore >= 0 && data.safetyScore <= 100 &&
+             (!('summaryText' in data) || (data.summaryText is string && data.summaryText.size() <= 2000)) &&
+             isValidStringList(data.stopsSummary, 25) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidGroupTrip(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.destination is string && data.destination.size() >= 1 && data.destination.size() <= 80 &&
+             data.inviteCode is string && data.inviteCode.size() >= 4 && data.inviteCode.size() <= 16 &&
+             data.commonBudgetInr is int && data.commonBudgetInr >= 0 && data.commonBudgetInr <= 10000000 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 20 && data.memberUids[0] is string &&
+             data.memberNames is list && data.memberNames.size() >= 1 && data.memberNames.size() <= 20 && data.memberNames[0] is string &&
+             isValidStringList(data.candidatePlaces, 20) &&
+             isValidStringList(data.candidateVotesSummary, 20) &&
+             data.status in ['PLANNING', 'ACTIVE', 'COMPLETED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidGroupExpense(data, groupTripId) {
+      return data.groupTripId is string && data.groupTripId == groupTripId &&
+             data.paidByUid is string && data.paidByUid.size() >= 1 && data.paidByUid.size() <= 128 &&
+             data.paidByName is string && data.paidByName.size() >= 1 && data.paidByName.size() <= 60 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.category in ['TRANSPORT', 'STAY', 'FOOD', 'TICKETS', 'SHOPPING', 'OTHER'] &&
+             data.amountInr is int && data.amountInr >= 1 && data.amountInr <= 1000000 &&
+             data.splitCount is int && data.splitCount >= 1 && data.splitCount <= 20 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 20 && data.memberUids[0] is string &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPlaceCapacity(data, placeId) {
+      return data.placeId is string && data.placeId == placeId && data.placeId.size() <= 80 &&
+             data.city is string && data.city.size() >= 1 && data.city.size() <= 60 &&
+             data.placeName is string && data.placeName.size() >= 1 && data.placeName.size() <= 100 &&
+             data.activeVisitorsCount is int && data.activeVisitorsCount >= 0 && data.activeVisitorsCount <= 100000 &&
+             data.maxCapacity is int && data.maxCapacity >= 1 && data.maxCapacity <= 100000 &&
+             data.lastReporterUid is string && data.lastReporterUid == request.auth.uid &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCommunityTip(data) {
+      return data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.city is string && data.city.size() >= 1 && data.city.size() <= 60 &&
+             data.placeName is string && data.placeName.size() >= 1 && data.placeName.size() <= 100 &&
+             data.tipText is string && data.tipText.size() >= 5 && data.tipText.size() <= 300 &&
+             data.helpfulCount is int && data.helpfulCount >= 0 && data.helpfulCount <= 100000 &&
+             data.reportCount is int && data.reportCount >= 0 && data.reportCount <= 100000 &&
+             data.moderationStatus in ['VISIBLE', 'FLAGGED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'preferredLanguage', 'budgetTier',
+                         'interests', 'personalizationConsent', 'onboardingDone',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'preferredLanguage', 'budgetTier',
+                         'hometown', 'educationOrRole', 'interests',
+                         'emergencyContactName', 'emergencyContactPhone',
+                         'personalizationConsent', 'seniorFriendlyMode', 'largeTextMode',
+                         'wheelchairOnlyFilter', 'lowBandwidthMode', 'voiceEnabled',
+                         'onboardingDone', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'preferredLanguage', 'budgetTier',
+                         'hometown', 'educationOrRole', 'interests',
+                         'emergencyContactName', 'emergencyContactPhone',
+                         'personalizationConsent', 'seniorFriendlyMode', 'largeTextMode',
+                         'wheelchairOnlyFilter', 'lowBandwidthMode', 'voiceEnabled',
+                         'onboardingDone', 'updatedAt'
+                       ]);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // --- /users/{userId}/trips/{tripId} ---
+      match /trips/{tripId} {
+        allow get: if isValidId(userId) && isValidId(tripId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(tripId) &&
+                         isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'origin', 'destination', 'mode',
+                           'durationLabel', 'budgetInr', 'estimatedSpendInr',
+                           'groupSize', 'safetyScore', 'stopsSummary',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'origin', 'destination',
+                           'destinationLocalName', 'mode', 'durationLabel',
+                           'budgetInr', 'estimatedSpendInr', 'groupSize',
+                           'mustReturnByLabel', 'safetyScore', 'summaryText',
+                           'stopsSummary', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSavedTrip(incoming());
+
+        allow update: if isValidId(userId) && isValidId(tripId) &&
+                         isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidSavedTrip(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'origin', 'destination', 'destinationLocalName',
+                           'mode', 'durationLabel', 'budgetInr', 'estimatedSpendInr',
+                           'groupSize', 'mustReturnByLabel', 'safetyScore',
+                           'summaryText', 'stopsSummary', 'updatedAt'
+                         ]);
+
+        allow delete: if isValidId(userId) && isValidId(tripId) && isOwner(userId);
+      }
+    }
+
+    // --- /groupTrips/{groupTripId} ---
+    match /groupTrips/{groupTripId} {
+      allow get: if isValidId(groupTripId) && isSignedIn() && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isValidId(groupTripId) &&
+                       isSignedIn() &&
+                       incoming().ownerId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().status == 'PLANNING' &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'title', 'destination', 'inviteCode',
+                         'commonBudgetInr', 'memberUids', 'memberNames',
+                         'candidatePlaces', 'candidateVotesSummary', 'status',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'title', 'destination', 'inviteCode',
+                         'commonBudgetInr', 'memberUids', 'memberNames',
+                         'candidatePlaces', 'candidateVotesSummary', 'status',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidGroupTrip(incoming());
+
+      allow update: if isValidId(groupTripId) &&
+                       isSignedIn() &&
+                       existing().status != 'COMPLETED' &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidGroupTrip(incoming()) && (
+                         // Action 1: Owner manages members, budget, or status
+                         (
+                           request.auth.uid == existing().ownerId &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'commonBudgetInr', 'memberUids', 'memberNames',
+                             'candidatePlaces', 'candidateVotesSummary', 'status', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 2: Group member votes on places
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'candidatePlaces', 'candidateVotesSummary', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isValidId(groupTripId) && isSignedIn() && request.auth.uid == existing().ownerId;
+
+      // --- /groupTrips/{groupTripId}/expenses/{expenseId} ---
+      match /expenses/{expenseId} {
+        allow get: if isValidId(groupTripId) && isValidId(expenseId) &&
+                      isSignedIn() && request.auth.uid in existing().memberUids;
+        allow list: if isValidId(groupTripId) &&
+                       isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+        allow create: if isValidId(groupTripId) && isValidId(expenseId) &&
+                         isSignedIn() &&
+                         incoming().paidByUid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll([
+                           'groupTripId', 'paidByUid', 'paidByName', 'title',
+                           'category', 'amountInr', 'splitCount', 'memberUids',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'groupTripId', 'paidByUid', 'paidByName', 'title',
+                           'category', 'amountInr', 'splitCount', 'memberUids',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidGroupExpense(incoming(), groupTripId) &&
+                         exists(/databases/$(database)/documents/groupTrips/$(groupTripId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/groupTrips/$(groupTripId)).data.memberUids;
+
+        allow update: if isValidId(groupTripId) && isValidId(expenseId) &&
+                         isSignedIn() &&
+                         request.auth.uid in existing().memberUids &&
+                         request.auth.uid == existing().paidByUid &&
+                         incoming().groupTripId == existing().groupTripId &&
+                         incoming().paidByUid == existing().paidByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidGroupExpense(incoming(), groupTripId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'category', 'amountInr', 'splitCount', 'updatedAt'
+                         ]);
+
+        allow delete: if isValidId(groupTripId) && isValidId(expenseId) &&
+                         isSignedIn() && request.auth.uid == existing().paidByUid;
+      }
+    }
+
+    // --- /placeCapacity/{placeId} ---
+    match /placeCapacity/{placeId} {
+      allow get: if isValidId(placeId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.maxCapacity >= 1;
+
+      allow create: if isValidId(placeId) &&
+                       isSignedIn() &&
+                       incoming().keys().hasAll([
+                         'placeId', 'city', 'placeName', 'activeVisitorsCount',
+                         'maxCapacity', 'lastReporterUid', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'placeId', 'city', 'placeName', 'activeVisitorsCount',
+                         'maxCapacity', 'lastReporterUid', 'updatedAt'
+                       ]) &&
+                       incoming().activeVisitorsCount >= 0 && incoming().activeVisitorsCount <= 1 &&
+                       isValidPlaceCapacity(incoming(), placeId);
+
+      allow update: if isValidId(placeId) &&
+                       isSignedIn() &&
+                       incoming().placeId == existing().placeId &&
+                       incoming().city == existing().city &&
+                       incoming().placeName == existing().placeName &&
+                       incoming().maxCapacity == existing().maxCapacity &&
+                       incoming().activeVisitorsCount >= existing().activeVisitorsCount &&
+                       incoming().activeVisitorsCount <= existing().activeVisitorsCount + 1 &&
+                       isValidPlaceCapacity(incoming(), placeId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'activeVisitorsCount', 'lastReporterUid', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+    }
+
+    // --- /communityTips/{tipId} ---
+    match /communityTips/{tipId} {
+      allow get: if isValidId(tipId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.moderationStatus == 'VISIBLE';
+
+      allow create: if isValidId(tipId) &&
+                       isSignedIn() &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().helpfulCount == 0 &&
+                       incoming().reportCount == 0 &&
+                       incoming().moderationStatus == 'VISIBLE' &&
+                       incoming().keys().hasAll([
+                         'authorUid', 'authorName', 'city', 'placeName',
+                         'tipText', 'helpfulCount', 'reportCount',
+                         'moderationStatus', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'authorUid', 'authorName', 'city', 'placeName',
+                         'tipText', 'helpfulCount', 'reportCount',
+                         'moderationStatus', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCommunityTip(incoming());
+
+      allow update: if isValidId(tipId) &&
+                       isSignedIn() &&
+                       incoming().authorUid == existing().authorUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidCommunityTip(incoming()) && (
+                         // Action 1: Author edits tip text
+                         (
+                           request.auth.uid == existing().authorUid &&
+                           existing().moderationStatus == 'VISIBLE' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['tipText', 'updatedAt'])
+                         ) ||
+                         // Action 2: Community helpful upvote
+                         (
+                           incoming().helpfulCount == existing().helpfulCount + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['helpfulCount', 'updatedAt'])
+                         ) ||
+                         // Action 3: Community moderation report
+                         (
+                           incoming().reportCount == existing().reportCount + 1 &&
+                           (incoming().reportCount < 3 || incoming().moderationStatus == 'FLAGGED') &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'moderationStatus', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isValidId(tipId) && isSignedIn() && request.auth.uid == existing().authorUid;
+    }
+  }
+}

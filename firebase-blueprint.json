@@ -1,0 +1,218 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated traveler profile, language preference, interests, emergency contact, and accessibility preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "displayName": { "type": "string", "description": "Traveler display name." },
+        "preferredLanguage": { "type": "string", "enum": ["ta", "en", "hi", "te", "ml", "kn"] },
+        "budgetTier": { "type": "string", "enum": ["BUDGET", "MID_RANGE", "COMFORT"] },
+        "hometown": { "type": "string" },
+        "educationOrRole": { "type": "string" },
+        "interests": { "type": "array", "description": "Up to 10 travel interest tags." },
+        "emergencyContactName": { "type": "string" },
+        "emergencyContactPhone": { "type": "string" },
+        "personalizationConsent": { "type": "boolean" },
+        "seniorFriendlyMode": { "type": "boolean" },
+        "largeTextMode": { "type": "boolean" },
+        "wheelchairOnlyFilter": { "type": "boolean" },
+        "lowBandwidthMode": { "type": "boolean" },
+        "voiceEnabled": { "type": "boolean" },
+        "onboardingDone": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "preferredLanguage",
+        "budgetTier",
+        "interests",
+        "personalizationConsent",
+        "onboardingDone",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedTrip": {
+      "title": "SavedTrip",
+      "description": "Saved personal trip itinerary with return-time safety metadata and budget summary.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "origin": { "type": "string" },
+        "destination": { "type": "string" },
+        "destinationLocalName": { "type": "string" },
+        "mode": { "type": "string", "enum": ["FREE_TIME", "SINGLE_DAY", "MULTI_DAY"] },
+        "durationLabel": { "type": "string" },
+        "budgetInr": { "type": "integer" },
+        "estimatedSpendInr": { "type": "integer" },
+        "groupSize": { "type": "integer" },
+        "mustReturnByLabel": { "type": "string" },
+        "safetyScore": { "type": "integer" },
+        "summaryText": { "type": "string" },
+        "stopsSummary": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "title",
+        "origin",
+        "destination",
+        "mode",
+        "durationLabel",
+        "budgetInr",
+        "estimatedSpendInr",
+        "groupSize",
+        "safetyScore",
+        "stopsSummary",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GroupTrip": {
+      "title": "GroupTrip",
+      "description": "Collaborative group trip with member access, voting summary, and common budget.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "title": { "type": "string" },
+        "destination": { "type": "string" },
+        "inviteCode": { "type": "string" },
+        "commonBudgetInr": { "type": "integer" },
+        "memberUids": { "type": "array" },
+        "memberNames": { "type": "array" },
+        "candidatePlaces": { "type": "array" },
+        "candidateVotesSummary": { "type": "array" },
+        "status": { "type": "string", "enum": ["PLANNING", "ACTIVE", "COMPLETED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "destination",
+        "inviteCode",
+        "commonBudgetInr",
+        "memberUids",
+        "memberNames",
+        "candidatePlaces",
+        "candidateVotesSummary",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GroupExpense": {
+      "title": "GroupExpense",
+      "description": "Shared expense item inside a group trip with denormalized memberUids.",
+      "type": "object",
+      "properties": {
+        "groupTripId": { "type": "string" },
+        "paidByUid": { "type": "string" },
+        "paidByName": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["TRANSPORT", "STAY", "FOOD", "TICKETS", "SHOPPING", "OTHER"] },
+        "amountInr": { "type": "integer" },
+        "splitCount": { "type": "integer" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "groupTripId",
+        "paidByUid",
+        "paidByName",
+        "title",
+        "category",
+        "amountInr",
+        "splitCount",
+        "memberUids",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlaceCapacity": {
+      "title": "PlaceCapacity",
+      "description": "Demand counter for crowd balancing across budget stays and attractions.",
+      "type": "object",
+      "properties": {
+        "placeId": { "type": "string" },
+        "city": { "type": "string" },
+        "placeName": { "type": "string" },
+        "activeVisitorsCount": { "type": "integer" },
+        "maxCapacity": { "type": "integer" },
+        "lastReporterUid": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "placeId",
+        "city",
+        "placeName",
+        "activeVisitorsCount",
+        "maxCapacity",
+        "lastReporterUid",
+        "updatedAt"
+      ]
+    },
+    "CommunityTip": {
+      "title": "CommunityTip",
+      "description": "Traveler tip for a city/place with moderation and helpful/report counters.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "city": { "type": "string" },
+        "placeName": { "type": "string" },
+        "tipText": { "type": "string" },
+        "helpfulCount": { "type": "integer" },
+        "reportCount": { "type": "integer" },
+        "moderationStatus": { "type": "string", "enum": ["VISIBLE", "FLAGGED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "authorUid",
+        "authorName",
+        "city",
+        "placeName",
+        "tipText",
+        "helpfulCount",
+        "reportCount",
+        "moderationStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated traveler profile and preferences."
+    },
+    "/users/{userId}/trips/{tripId}": {
+      "schema": { "$ref": "#/entities/SavedTrip" },
+      "description": "Owner-isolated saved trip itineraries."
+    },
+    "/groupTrips/{groupTripId}": {
+      "schema": { "$ref": "#/entities/GroupTrip" },
+      "description": "Shared group trip rooms scoped by memberUids."
+    },
+    "/groupTrips/{groupTripId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/GroupExpense" },
+      "description": "Shared group trip expenses with denormalized memberUids."
+    },
+    "/placeCapacity/{placeId}": {
+      "schema": { "$ref": "#/entities/PlaceCapacity" },
+      "description": "Aggregate non-PII demand counters for crowd balancing."
+    },
+    "/communityTips/{tipId}": {
+      "schema": { "$ref": "#/entities/CommunityTip" },
+      "description": "Moderated community travel tips."
+    }
+  }
+}
