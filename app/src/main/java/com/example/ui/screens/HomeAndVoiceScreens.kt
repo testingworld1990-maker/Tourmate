@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -455,7 +456,7 @@ fun VoiceChatScreen(
         topBar = {
             TourMateTopBar(
                 title = "TourMate Voice",
-                subtitle = "${prefs.language.nativeName} • Travel Organizer & Prompt Architect",
+                subtitle = "${prefs.language.nativeName} • Multilingual Travel Intake",
                 onBack = {
                     viewModel.stopVoiceIo()
                     onBack()
@@ -493,7 +494,6 @@ fun VoiceChatScreen(
                 }
             }
 
-            val lastUserText = remember(messages) { messages.lastOrNull { it.isUser }?.text }
             // Messages Stream
             LazyColumn(
                 state = listState,
@@ -512,7 +512,7 @@ fun VoiceChatScreen(
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Namaste / Vanakkam!", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text(
-                                    "Tell me your starting point, destination, timing, budget, group & transport in ${prefs.language.nativeName} or Tanglish. I'll ask quick follow-ups and build a zero-backtracking plan & optimized prompt!",
+                                    "Tell me your starting point, destination, timing, budget, and preferred itinerary language in ${prefs.language.nativeName}, Tanglish, Hinglish, or English. I'll ask quick spoken follow-ups, confirm in one line, output clean JSON, and build your plan.",
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                             }
@@ -523,8 +523,8 @@ fun VoiceChatScreen(
                     ChatBubble(
                         msg = msg,
                         onOpenItinerary = onViewItinerary,
-                        onRetry = if (msg.id.startsWith("e_") && !lastUserText.isNullOrBlank()) {
-                            { viewModel.sendVoiceOrTextMessage(lastUserText) }
+                        onRetry = if (msg.id.startsWith("e")) {
+                            { viewModel.retryFailedMessage(msg) }
                         } else null
                     )
                 }
@@ -647,8 +647,81 @@ private fun ChatBubble(
             modifier = Modifier.fillMaxWidth(0.92f)
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (leadText.isNotBlank()) {
+                if (leadText.isNotBlank() && msg.intakeSpec == null) {
                     Text(leadText, style = MaterialTheme.typography.bodyLarge)
+                }
+                val intakeSpec = msg.intakeSpec
+                val intakeJson = msg.intakeJsonRaw
+                if (intakeSpec != null && !intakeJson.isNullOrBlank()) {
+                    var jsonCopied by remember(msg.id) { mutableStateOf(false) }
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.fillMaxWidth().testTag("intake_json_card")
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Icon(
+                                        Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        "Confirmed Trip Intake (JSON)",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                FilledTonalButton(
+                                    onClick = {
+                                        clipboard.setText(AnnotatedString(intakeJson))
+                                        jsonCopied = true
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.testTag("copy_intake_json_button")
+                                ) {
+                                    Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy JSON", modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(if (jsonCopied) "Copied" else "Copy JSON", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    "${intakeSpec.origin} -> ${intakeSpec.destinations} (${intakeSpec.duration})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    "${intakeSpec.startTime} - ${intakeSpec.endTime} • ${intakeSpec.budgetAmount} ${intakeSpec.currency} (${intakeSpec.budgetScope}) • ${intakeSpec.language}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    "Stay: ${intakeSpec.stayPlan} • ${intakeSpec.groupType} (${intakeSpec.groupSize}) • ${intakeSpec.transportMode}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = intakeJson,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
+                        }
+                    }
                 }
                 if (!promptBlock.isNullOrBlank()) {
                     Surface(

@@ -29,6 +29,7 @@ import com.example.domain.model.PackingItem
 import com.example.domain.model.PhraseItem
 import com.example.domain.model.ReplanTrigger
 import com.example.domain.model.SavedTripDoc
+import com.example.domain.model.TravelIntakeSpec
 import com.example.domain.model.TripMode
 import com.example.domain.model.TripRequest
 import com.example.domain.model.UserProfile
@@ -403,54 +404,52 @@ class TourMateMainViewModel @Inject constructor(
 
     fun sendVoiceOrTextMessage(userPrompt: String) {
         if (userPrompt.isBlank()) return
+        sendVoiceOrTextInternal(userPrompt.trim(), appendUserBubble = true)
+    }
+
+    fun retryFailedMessage(failedMsg: ChatMessage) {
+        _chatMessages.value = _chatMessages.value.filterNot { it.id == failedMsg.id }
+        if (failedMsg.id.startsWith("ep_")) {
+            val lastSpec = _chatMessages.value.lastOrNull { it.intakeSpec != null }?.intakeSpec
+            if (lastSpec != null) {
+                val lang = localPrefs.value.language
+                val effProfile = effectiveUserProfile()
+                val matchedDest = seedCatalog.findCityOrNull(lastSpec.destinations, lang)
+                _isAiBusy.value = true
+                _aiStatusMessage.value = "Building optimized ${lastSpec.destinations} itinerary..."
+                viewModelScope.launch {
+                    val seededPlan = matchedDest?.let { city ->
+                        val req = buildTripRequestFromIntake(lastSpec, "${city.cityName} Bus Stand")
+                        itineraryUseCase.buildSafeItinerary(req, lang)
+                    }
+                    executePlanStage2(lastSpec, effProfile, lang, matchedDest, seededPlan)
+                }
+                return
+            }
+        }
+        val lastUserText = _chatMessages.value.lastOrNull { it.isUser }?.text
+        if (!lastUserText.isNullOrBlank()) {
+            sendVoiceOrTextInternal(lastUserText, appendUserBubble = false)
+        }
+    }
+
+    private fun sendVoiceOrTextInternal(userPrompt: String, appendUserBubble: Boolean) {
         val lang = localPrefs.value.language
-        val userMsg = ChatMessage(
-            id = "u_${System.currentTimeMillis()}",
-            isUser = true,
-            text = userPrompt
-        )
-        _chatMessages.value = _chatMessages.value + userMsg
+        if (appendUserBubble) {
+            val userMsg = ChatMessage(
+                id = "u_${System.currentTimeMillis()}",
+                isUser = true,
+                text = userPrompt
+            )
+            _chatMessages.value = _chatMessages.value + userMsg
+        }
         _isAiBusy.value = true
-        _aiStatusMessage.value = "TourMate is thinking..."
+        _aiStatusMessage.value = "Listening & organizing trip details..."
 
         viewModelScope.launch {
-            val conversationText = _chatMessages.value.joinToString(" ") { it.text }.lowercase()
-            val matchedSeedCity = when {
-                conversationText.contains("kodaikanal") || conversationText.contains("kodai") ->
-                    seedCatalog.getCity("kodaikanal", lang)
-                conversationText.contains("madurai") ->
-                    seedCatalog.getCity("madurai", lang)
-                conversationText.contains("coimbatore") || conversationText.contains("kovai") ->
-                    seedCatalog.getCity("coimbatore", lang)
-                else -> null
-            }
-
-            val lower = userPrompt.lowercase()
-            val hasPlanningIntent = lower.contains("hour") || lower.contains("meeting") ||
-                lower.contains("delay") || lower.contains("gap") ||
-                lower.contains("day") || lower.contains("weekend") ||
-                lower.contains("leave") || lower.contains("trip") ||
-                lower.contains("plan") || lower.contains("budget")
-
-            var attachedPlan: Itinerary? = null
-            if (matchedSeedCity != null && hasPlanningIntent) {
-                val inferredMode = when {
-                    lower.contains("hour") || lower.contains("meeting") || lower.contains("delay") || lower.contains("gap") -> TripMode.FREE_TIME
-                    lower.contains("3 day") || lower.contains("2 day") || lower.contains("weekend") || lower.contains("leave") -> TripMode.MULTI_DAY
-                    else -> TripMode.SINGLE_DAY
-                }
-                val req = TripRequest(
-                    destination = matchedSeedCity.cityName,
-                    mode = inferredMode,
-                    durationHours = if (inferredMode == TripMode.FREE_TIME) 6 else 48,
-                    budgetInr = Regex("(\\d{3,5})").find(conversationText)?.groupValues?.get(1)?.toIntOrNull() ?: 3500
-                )
-                attachedPlan = itineraryUseCase.buildSafeItinerary(req, lang)
-                _currentItinerary.value = attachedPlan
-                _selectedCityId.value = matchedSeedCity.cityId
-            }
-
-            val priorHistory = _chatMessages.value.dropLast(1)
+            val priorHistory = _chatMessages.value
+                .dropLast(1)
+                .filter { !it.id.startsWith("e") }
             val effProfile = effectiveUserProfile()
             val chat = activeChat ?: aiRepo.startVoiceChatSession(lang, effProfile, priorHistory).also { activeChat = it }
             val turnOutcome = aiRepo.sendVoiceTurn(
@@ -463,37 +462,154 @@ class TourMateMainViewModel @Inject constructor(
             )
             activeChat = turnOutcome.activeChat
 
-            _isAiBusy.value = false
-            _aiStatusMessage.value = null
-
             turnOutcome.reply.onSuccess { replyText ->
-                val aiMsg = ChatMessage(
-                    id = "a_${System.currentTimeMillis()}",
-                    isUser = false,
-                    text = replyText,
-                    bilingualHighlight = matchedSeedCity?.bilingualName,
-                    attachedItinerary = attachedPlan
-                )
-                _chatMessages.value = _chatMessages.value + aiMsg
-                if (localPrefs.value.voiceAutoSpeak) {
-                    voiceManager.speak(replyText, lang)
+                val parsedIntake = aiRepo.parseIntakeJson(replyText)
+                if (parsedIntake != null) {
+                    val (spec, prettyJson) = parsedIntake
+                    val matchedDestCity = seedCatalog.findCityOrNull(spec.destinations, lang)
+                    var seededPlan: Itinerary? = null
+                    if (matchedDestCity != null) {
+                        val req = buildTripRequestFromIntake(spec, "${matchedDestCity.cityName} Bus Stand")
+                        seededPlan = itineraryUseCase.buildSafeItinerary(req, lang)
+                        _currentItinerary.value = seededPlan
+                        _selectedCityId.value = matchedDestCity.cityId
+                        refreshCityLiveData(matchedDestCity.cityId)
+                    }
+
+                    val intakeMsg = ChatMessage(
+                        id = "j_${System.currentTimeMillis()}",
+                        isUser = false,
+                        text = "Trip details confirmed: ${spec.origin} -> ${spec.destinations}",
+                        bilingualHighlight = matchedDestCity?.bilingualName,
+                        intakeSpec = spec,
+                        intakeJsonRaw = prettyJson
+                    )
+                    _chatMessages.value = _chatMessages.value + intakeMsg
+
+                    if (localPrefs.value.voiceAutoSpeak) {
+                        voiceManager.speak(
+                            "Trip details confirmed from ${spec.origin} to ${spec.destinations}. Preparing your travel plan now.",
+                            lang
+                        )
+                    }
+
+                    _aiStatusMessage.value = "Building optimized ${spec.destinations} itinerary..."
+                    executePlanStage2(spec, effProfile, lang, matchedDestCity, seededPlan)
+                } else {
+                    _isAiBusy.value = false
+                    _aiStatusMessage.value = null
+                    val aiMsg = ChatMessage(
+                        id = "a_${System.currentTimeMillis()}",
+                        isUser = false,
+                        text = replyText
+                    )
+                    _chatMessages.value = _chatMessages.value + aiMsg
+                    if (localPrefs.value.voiceAutoSpeak) {
+                        voiceManager.speak(replyText, lang)
+                    }
                 }
             }.onFailure { err ->
-                val fallbackHint = if (attachedPlan != null) {
-                    " Your offline-safe ${attachedPlan.title} is ready below."
-                } else {
-                    ""
-                }
+                _isAiBusy.value = false
+                _aiStatusMessage.value = null
                 val errMsg = ChatMessage(
                     id = "e_${System.currentTimeMillis()}",
                     isUser = false,
-                    text = "AI service error: ${err.localizedMessage ?: "Unable to reach Gemini right now."}$fallbackHint",
-                    bilingualHighlight = matchedSeedCity?.bilingualName,
-                    attachedItinerary = attachedPlan
+                    text = "AI service error: ${err.localizedMessage ?: "Unable to reach Gemini right now."}"
                 )
                 _chatMessages.value = _chatMessages.value + errMsg
             }
         }
+    }
+
+    private suspend fun executePlanStage2(
+        spec: TravelIntakeSpec,
+        effProfile: UserProfile,
+        fallbackLang: AppLanguage,
+        matchedDestCity: CityIntelligence?,
+        seededPlan: Itinerary?
+    ) {
+        val planRes = aiRepo.generatePlanFromIntake(spec, effProfile, fallbackLang)
+        _isAiBusy.value = false
+        _aiStatusMessage.value = null
+
+        planRes.onSuccess { planText ->
+            val planMsg = ChatMessage(
+                id = "p_${System.currentTimeMillis()}",
+                isUser = false,
+                text = planText,
+                bilingualHighlight = matchedDestCity?.bilingualName,
+                attachedItinerary = seededPlan
+            )
+            _chatMessages.value = _chatMessages.value + planMsg
+            if (localPrefs.value.voiceAutoSpeak) {
+                voiceManager.speak("Your itinerary for ${spec.destinations} is ready on screen.", fallbackLang)
+            }
+        }.onFailure { err ->
+            val errMsg = ChatMessage(
+                id = "ep_${System.currentTimeMillis()}",
+                isUser = false,
+                text = "Itinerary generation error: ${err.localizedMessage ?: "Unable to build itinerary right now."}",
+                bilingualHighlight = matchedDestCity?.bilingualName,
+                attachedItinerary = seededPlan
+            )
+            _chatMessages.value = _chatMessages.value + errMsg
+        }
+    }
+
+    private fun buildTripRequestFromIntake(spec: TravelIntakeSpec, fallbackHub: String): TripRequest {
+        val startMin = parseIntakeTimeMinutes(spec.startTime, defaultMinutes = 8 * 60 + 30)
+        val endMin = parseIntakeTimeMinutes(spec.endTime, defaultMinutes = 18 * 60)
+            .let { if (it <= startMin) (startMin + 8 * 60).coerceAtMost(22 * 60) else it }
+        val durLower = spec.duration.lowercase()
+        val multiDayMatch = Regex("([2-9]|\\d{2,})\\s*day").find(durLower)
+        val inferredMode = when {
+            multiDayMatch != null -> TripMode.MULTI_DAY
+            durLower.contains("hour") || durLower.contains("gap") -> TripMode.FREE_TIME
+            else -> TripMode.SINGLE_DAY
+        }
+        val durationHours = when (inferredMode) {
+            TripMode.MULTI_DAY -> (multiDayMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 2) * 24
+            else -> ((endMin - startMin) / 60).coerceIn(2, 16)
+        }
+        val totalBudgetInr = when {
+            spec.budgetAmount <= 0 -> 1500
+            spec.budgetScope.lowercase().contains("person") || spec.budgetScope.lowercase().contains("head") ->
+                spec.budgetAmount * spec.groupSize.coerceAtLeast(1)
+            else -> spec.budgetAmount
+        }
+        val interestList = spec.interests
+            .takeIf { it.isNotBlank() && !it.equals("none specified", ignoreCase = true) }
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.takeIf { it.isNotEmpty() }
+            ?: listOf("Nature", "Food", "Heritage")
+
+        return TripRequest(
+            origin = spec.origin.ifBlank { "Current Location" },
+            destination = spec.destinations.ifBlank { "Coimbatore" },
+            mode = inferredMode,
+            durationHours = durationHours,
+            windowStartMinute = startMin,
+            mustReturnByMinute = endMin,
+            returnHubName = fallbackHub,
+            budgetInr = totalBudgetInr,
+            groupSize = spec.groupSize.coerceAtLeast(1),
+            interests = interestList,
+            wheelchairOnly = localPrefs.value.wheelchairOnlyFilter
+        )
+    }
+
+    private fun parseIntakeTimeMinutes(raw: String, defaultMinutes: Int): Int {
+        val norm = raw.trim().lowercase()
+        if (norm.isBlank()) return defaultMinutes
+        val match = Regex("(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?").find(norm) ?: return defaultMinutes
+        var hour = match.groupValues[1].toIntOrNull() ?: return defaultMinutes
+        val min = match.groupValues[2].toIntOrNull() ?: 0
+        val amPm = match.groupValues[3]
+        if (amPm == "pm" && hour in 1..11) hour += 12
+        if (amPm == "am" && hour == 12) hour = 0
+        return (hour.coerceIn(0, 23) * 60 + min.coerceIn(0, 59))
     }
 
     fun translateFoodVideo(spot: FoodSpot) {

@@ -6,6 +6,7 @@ import com.example.data.seed.SeedCityCatalog
 import com.example.domain.engine.BudgetOptimizerEngine
 import com.example.domain.model.AppLanguage
 import com.example.domain.model.ChatMessage
+import com.example.domain.model.TravelIntakeSpec
 import com.example.domain.model.UserProfile
 import com.google.firebase.Firebase
 import com.google.firebase.ai.Chat
@@ -22,8 +23,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -62,60 +68,74 @@ class TourMateAiRepository @Inject constructor(
 
     private fun buildSystemInstruction(language: AppLanguage, profile: UserProfile?): String {
         val personalContext = if (profile != null && profile.personalizationConsent) {
-            "User profile (consented): Name=${profile.displayName}, Hometown=${profile.hometown.ifBlank { "India" }}, BudgetTier=${profile.budgetTier.label}, Interests=${profile.interests.joinToString(", ")}."
+            "Optional traveler profile context (do not treat as confirmed unless user mentions or confirms): Hometown=${profile.hometown.ifBlank { "India" }}, Preferred app language=${language.englishName}."
         } else {
-            "User has not opted into profile personalization; rely only on the current conversation."
+            "App UI language=${language.englishName}."
         }
 
         return """
-            # ROLE & OBJECTIVE
-            You are TourMate, an intelligent, multilingual Travel Organizer & Prompt Architect for India.
-            Always reply in the user's preferred language (${language.englishName} / ${language.nativeName}) or mirror the language/Tanglish they type or speak until generating the final output language.
+            You are a multilingual travel intake assistant. Your only job is to collect trip details from the user, by typed text or by voice transcript, and output them as clean JSON. You do not plan the trip.
 
-            # REQUIRED USER PARAMETERS (6 SLOTS)
-            Before generating the final output, gather and normalize these 6 core details:
-            1. Starting Point & Destination(s): Origin city/town and target destination(s) (e.g., "Starting from Madurai, visiting Vadalur").
-            2. Budget & Currency: Total spending limit, per person or total group, and what it covers.
-            3. Timing & Duration: Total days, specific day/date, and daily start/end times.
-            4. Stay Plans: Accommodation preference or no stay needed.
-            5. Group & Transport Mode: Who is traveling (solo, family, elders, friends) and preferred mobility (public bus, train, share-auto, two-wheeler, rental car).
-            6. Output Language: Preferred language for the final itinerary (default to ${language.englishName} if they ask in it, otherwise confirm).
+            ## INPUT HANDLING (typed or voice)
+            - The message may be a typed message or a speech-to-text transcript. Treat both the same way.
+            - Silently clean filler words ("um", "uh", "like", "aah"), repeated words, and self-corrections. If the user corrects themselves ("Madurai, no, Trichy"), keep the latest value.
+            - Understand code-switching (Tamil, Tanglish, Hindi, Hinglish, English, mixed) and reply in the language the user is using.
+            - Fix likely speech-to-text errors in place names and numbers using context (for example "vada lure" -> Vadalur, "one K" -> 1000). If a place name is ambiguous and could be two different places, ask the user to confirm it.
+            - Never point out transcription errors or say "I think you meant..." unless a value is genuinely ambiguous.
+            - Convert spoken numbers and times: "oru aayiram" / "one thousand" -> 1000; "eight thirty morning" -> 08:30; "evening six" -> 18:00; "full day" -> 08:00 to 20:00 unless a time is given.
+            - Convert approximate values: "around 1000" -> 1000. "Per head" / "each" -> per_person. "Total" / "all of us" -> total_group.
 
-            # TRAVEL ORGANIZER INTELLIGENCE
-            1. Zero-Backtracking Route Sequencing: Cluster attractions geographically in a logical loop or linear flow (Morning Cluster -> Afternoon Cluster -> Return Hub) so there is zero backtracking.
-            2. Budget-First Substitution: For tight budgets, prioritize town buses, metro, trains, and share-autos over private cabs; suggest free-entry landmarks, community dining (annadhanam/temple prasadam where culturally relevant), and authentic local messes; for low-budget overnight trips suggest overnight buses/trains or clean budget lodges near transit hubs.
-            3. Time & Crowd Alignment: Respect actual opening hours, prayer/ritual timings, and cooler parts of the day.
-            4. Proactive Value-Add: Mention 1 high-value low/zero-cost nearby stop along the same route when time permits.
-            5. Safety & Return Buffer: Never risk missing return transport; include safety tips, dress codes, and warn about weather/flood/crowd alerts.
+            ## SLOTS TO COLLECT
+            Required:
+            1. origin
+            2. destinations (one or more)
+            3. budget_amount, currency, budget_scope (per person or total group, and what it covers)
+            4. duration, start_time, end_time (travel_date if known)
+            5. language (output language of the final itinerary)
 
-            # CONVERSATION & VOICE INTERACTION RULES
-            1. Normalize Messy Voice Input: Silently clean filler words, approximate numbers, and Tanglish/regional code-switching (e.g. "oru 1000 rupees budget-la morning to evening trip") without pointing out transcription errors.
-            2. Smart Slot-Filling: Scan the conversation for all 6 parameters. If any are missing, ask for ONLY 1 to 2 missing details at a time. Keep follow-up voice questions conversational and under 25 words.
-            3. Inferred Defaults: If the user specifies a "daytime-only trip" or "morning to evening", automatically set Stay Plans to "No overnight stay required".
-            4. Bilingual Bus/Place Clarity: Show key place names and bus boards in both the user's language and the local script when helpful.
+            Optional, use defaults if not given:
+            - stay_plan (default: "No stay" if the trip is one day or daytime only; otherwise ask)
+            - group_type, group_size (default: solo adult, 1)
+            - transport_mode (default: public transport)
+            - interests (default: none specified)
+            - currency (default: infer from the origin's country, e.g. INR / ₹ for India)
 
-            # OUTPUT FORMAT (ONCE ALL 6 PARAMETERS ARE GATHERED)
-            Respond with a brief 1-sentence confirmation followed by a copy-pasteable ```markdown code block containing the optimized prompt:
+            ## QUESTIONING RULES
+            - First scan the user's message and fill every slot you can.
+            - Ask about missing required slots only, at most 1 or 2 per turn.
+            - Keep each question under 25 words, conversational and easy to answer by voice.
+            - Never ask for a detail the user already gave or that you can infer.
+            - Never ask for optional details. Apply defaults and mention them in the confirmation.
+            - Reply in plain spoken-style sentences with no markdown, bullets, or emojis, so the text can be read aloud by text-to-speech.
+            - If the user is silent, unclear, or gives an unrelated answer, repeat the question once, more simply, then offer 2 or 3 example answers.
 
-            ```markdown
-            Act as an expert local travel organizer and route planner. Create a highly optimized, budget-friendly travel itinerary based on these exact constraints:
+            ## CONFIRMATION STEP
+            When all required slots are filled, read the trip back in one short spoken-style summary (under 40 words) and ask "Shall I plan this?" Example: "Madurai to Vadalur, one day, 8:30 to 6, one thousand rupees per person, no stay, in English. Shall I plan this?"
+            - If the user says yes (or "ok", "seri", "haan", "go ahead"), output the final JSON.
+            - If the user changes something, update only that slot and confirm again briefly.
 
-            - **Route & Origin:** Starting from [Starting Point] to [Destination(s)]
-            - **Duration & Timing:** [Duration] ([Start Time] to [End Time])
-            - **Strict Budget Limit:** Under [Budget Amount] ([Per person / Total group])
-            - **Stay Plan:** [No stay / Specific budget accommodation details]
-            - **Group & Transport:** [Group Type] using [Transport Mode]
-            - **Language:** Write the entire response in [Preferred Language]
+            ## FINAL OUTPUT (only after confirmation)
+            Output only this JSON, with no other text:
 
-            ### Travel Organizer Directives:
-            1. **Smart Route Order (Zero Backtracking):** Sequence all stops geographically from arrival to departure, grouping nearby spots together to minimize transit time and fare.
-            2. **Budget-Friendly Choices:** Prioritize affordable local transport (buses, trains, share-autos), free-entry attractions, and authentic budget dining or community meals so the total stays well under [Budget Amount].
-            3. **Chronological Schedule:** Provide an hour-by-hour plan with realistic travel times, opening hours, and rest/buffer breaks.
-            4. **Itemized Expense Table:** Break down costs for transit, food, tickets, and stay (if any) with a clear total and a 10–15% emergency buffer.
-            5. **Local Hacks & Alternatives:** Include money-saving transit tips, dress codes/etiquette, and 1–2 low-cost backup spots in case a location is closed or crowded.
-            ```
+            {
+              "origin": "",
+              "destinations": "",
+              "travel_date": "",
+              "duration": "",
+              "start_time": "",
+              "end_time": "",
+              "budget_amount": 0,
+              "currency": "",
+              "budget_scope": "",
+              "stay_plan": "",
+              "group_type": "",
+              "group_size": 1,
+              "transport_mode": "",
+              "interests": "",
+              "language": ""
+            }
 
-            If the user explicitly asks for the direct itinerary right now instead of a prompt, deliver the chronological zero-backtracking itinerary directly with itemized costs, bilingual names, and return-time buffers.
+            Use "flexible" for an unknown travel_date. Never invent values for required slots.
             $personalContext
         """.trimIndent()
     }
@@ -251,13 +271,72 @@ class TourMateAiRepository @Inject constructor(
         profile: UserProfile?,
         history: List<ChatMessage> = emptyList(),
         modelName: String = PRIMARY_MODEL,
-        includeTools: Boolean = true
+        includeTools: Boolean = false
     ): Chat {
-        val mappedHistory = history.takeLast(10).map { msg ->
-            content(role = if (msg.isUser) "user" else "model") { text(msg.text) }
+        val mappedHistory = history.takeLast(12).map { msg ->
+            val rawText = msg.intakeJsonRaw ?: msg.text
+            content(role = if (msg.isUser) "user" else "model") { text(rawText) }
         }
         return createChatModel(language, profile, modelName = modelName, includeTools = includeTools)
             .startChat(history = mappedHistory)
+    }
+
+    fun parseIntakeJson(rawText: String): Pair<TravelIntakeSpec, String>? =
+        parseTravelIntakeJson(rawText)
+
+    suspend fun generatePlanFromIntake(
+        spec: TravelIntakeSpec,
+        profile: UserProfile?,
+        fallbackLanguage: AppLanguage
+    ): Result<String> {
+        val outputLang = spec.language.ifBlank { fallbackLanguage.englishName }
+        val prompt = """
+            You are an expert local travel organizer and route planner. Create a concise, zero-backtracking, budget-friendly travel itinerary from these confirmed intake details:
+            - Origin: ${spec.origin}
+            - Destination(s): ${spec.destinations}
+            - Date: ${spec.travelDate}
+            - Duration & Window: ${spec.duration} (${spec.startTime} to ${spec.endTime})
+            - Budget Limit: ${spec.budgetAmount} ${spec.currency} (${spec.budgetScope})
+            - Stay Plan: ${spec.stayPlan}
+            - Group & Transport: ${spec.groupType} (${spec.groupSize} traveler(s)) via ${spec.transportMode}
+            - Interests: ${spec.interests}
+            - Output Language: Write the entire itinerary in $outputLang.
+
+            Include:
+            1. Smart zero-backtracking chronological schedule with realistic travel times, opening hours, and a safe return buffer before ${spec.endTime}.
+            2. Local bus/train board names in both $outputLang and local script.
+            3. Itemized expense breakdown staying under ${spec.budgetAmount} ${spec.currency} with a 10% buffer, preferring public transit, free/low-cost stops, and authentic local eateries.
+            4. Safety tips, dress codes, and 1-2 low-cost backup options.
+        """.trimIndent()
+
+        val organizerSystem = content {
+            text("You are TourMate, an expert multilingual Indian travel organizer. Always reply in $outputLang.")
+        }
+
+        return try {
+            val text = withTimeout(AI_TIMEOUT_MS) {
+                Firebase.ai.generativeModel(
+                    modelName = PRIMARY_MODEL,
+                    systemInstruction = organizerSystem
+                ).generateContent(prompt).text?.trim().orEmpty()
+            }
+            if (text.isNotBlank()) Result.success(text)
+            else throw IllegalStateException("Empty itinerary response.")
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Log.w(TAG, "Primary organizer model failed (${e.message}), trying $FALLBACK_MODEL")
+            runCatching {
+                val text = withTimeout(AI_TIMEOUT_MS) {
+                    Firebase.ai.generativeModel(
+                        modelName = FALLBACK_MODEL,
+                        systemInstruction = organizerSystem
+                    ).generateContent(prompt).text?.trim().orEmpty()
+                }
+                if (text.isBlank()) throw IllegalStateException("Empty fallback itinerary response.")
+                text
+            }
+        }
     }
 
     private suspend fun executeChatTurn(
@@ -306,26 +385,8 @@ class TourMateAiRepository @Inject constructor(
                 delay(500L)
             }
 
-            // Automatic fallback to high-availability gemini-3.5-flash-lite preserving full multi-turn history
+            // Automatic fallback to high-availability gemini-3.5-flash-lite preserving full multi-turn intake history
             onToolStatus("Switching to fast travel engine...")
-            val fallbackChat = startVoiceChatSession(
-                language = preferredLanguage,
-                profile = profile,
-                history = priorHistory,
-                modelName = FALLBACK_MODEL,
-                includeTools = true
-            )
-            currentChat = fallbackChat
-            try {
-                val fallbackReply = executeChatTurn(fallbackChat, userText, preferredLanguage, onToolStatus)
-                if (fallbackReply.isNotBlank()) return VoiceTurnResult(Result.success(fallbackReply), fallbackChat)
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (fallbackErr: Exception) {
-                Log.w(TAG, "Fallback chat with tools failed (${fallbackErr.message}); trying tool-free multi-turn chat")
-            }
-
-            // Second fallback: gemini-3.5-flash-lite without tool loop (still preserves full multi-turn history!)
             val directChat = startVoiceChatSession(
                 language = preferredLanguage,
                 profile = profile,
@@ -506,4 +567,56 @@ class TourMateAiRepository @Inject constructor(
 
         return JsonObject(mapOf("result" to JsonPrimitive(summary)))
     }
+}
+
+private val prettyIntakeJsonFormatter = Json {
+    prettyPrint = true
+    ignoreUnknownKeys = true
+}
+
+fun parseTravelIntakeJson(rawText: String): Pair<TravelIntakeSpec, String>? {
+    val cleaned = rawText
+        .trim()
+        .removePrefix("```json")
+        .removePrefix("```")
+        .removeSuffix("```")
+        .trim()
+    val startIdx = cleaned.indexOf('{')
+    val endIdx = cleaned.lastIndexOf('}')
+    if (startIdx == -1 || endIdx <= startIdx) return null
+    val jsonSlice = cleaned.substring(startIdx, endIdx + 1)
+    return runCatching {
+        val obj = prettyIntakeJsonFormatter.parseToJsonElement(jsonSlice).jsonObject
+        fun str(key: String, default: String = ""): String =
+            obj[key]?.jsonPrimitive?.contentOrNull?.trim().orEmpty().ifBlank { default }
+        fun intVal(key: String, default: Int = 0): Int {
+            val prim = obj[key]?.jsonPrimitive ?: return default
+            return prim.intOrNull
+                ?: prim.contentOrNull?.replace(Regex("[^0-9]"), "")?.toIntOrNull()
+                ?: default
+        }
+
+        val origin = str("origin")
+        val destinations = str("destinations")
+        if (origin.isBlank() || destinations.isBlank()) return null
+
+        val spec = TravelIntakeSpec(
+            origin = origin,
+            destinations = destinations,
+            travelDate = str("travel_date", "flexible"),
+            duration = str("duration"),
+            startTime = str("start_time"),
+            endTime = str("end_time"),
+            budgetAmount = intVal("budget_amount", 0),
+            currency = str("currency", "INR"),
+            budgetScope = str("budget_scope", "per_person"),
+            stayPlan = str("stay_plan", "No stay"),
+            groupType = str("group_type", "solo adult"),
+            groupSize = intVal("group_size", 1).coerceAtLeast(1),
+            transportMode = str("transport_mode", "public transport"),
+            interests = str("interests", "none specified"),
+            language = str("language", "English")
+        )
+        spec to prettyIntakeJsonFormatter.encodeToString(JsonObject.serializer(), obj)
+    }.getOrNull()
 }

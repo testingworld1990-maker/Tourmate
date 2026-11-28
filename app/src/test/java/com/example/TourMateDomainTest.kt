@@ -137,4 +137,41 @@ class TourMateDomainTest {
         assertTrue(list.any { it.label.contains("Rain", ignoreCase = true) })
         assertTrue(list.any { it.label.contains("Fleece", ignoreCase = true) })
     }
+
+    @Test
+    fun parseTravelIntakeJson_extractsConfirmedFields_andIgnoresSpokenPrompts() {
+        val spokenConfirmation = "Madurai to Vadalur, one day, 8:30 to 6, one thousand rupees per person, no stay, in English. Shall I plan this?"
+        assertEquals(null, com.example.data.firebase.parseTravelIntakeJson(spokenConfirmation))
+
+        val rawJson = """
+            ```json
+            {
+              "origin": "Madurai",
+              "destinations": "Vadalur",
+              "travel_date": "flexible",
+              "duration": "1 day",
+              "start_time": "08:30",
+              "end_time": "18:00",
+              "budget_amount": 1000,
+              "currency": "INR",
+              "budget_scope": "per_person",
+              "stay_plan": "No stay",
+              "group_type": "solo adult",
+              "group_size": 1,
+              "transport_mode": "public transport",
+              "interests": "none specified",
+              "language": "English"
+            }
+            ```
+        """.trimIndent()
+        val parsed = com.example.data.firebase.parseTravelIntakeJson(rawJson)
+        assertTrue(parsed != null)
+        val (spec, pretty) = parsed!!
+        assertEquals("Madurai", spec.origin)
+        assertEquals("Vadalur", spec.destinations)
+        assertEquals(1000, spec.budgetAmount)
+        assertEquals("08:30", spec.startTime)
+        assertEquals("18:00", spec.endTime)
+        assertTrue(pretty.contains("\"origin\": \"Madurai\""))
+    }
 }

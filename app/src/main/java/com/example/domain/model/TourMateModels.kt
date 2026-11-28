@@ -341,12 +341,32 @@ data class Expense(
     val memberUids: List<String> = emptyList()
 )
 
+data class TravelIntakeSpec(
+    val origin: String = "",
+    val destinations: String = "",
+    val travelDate: String = "flexible",
+    val duration: String = "",
+    val startTime: String = "",
+    val endTime: String = "",
+    val budgetAmount: Int = 0,
+    val currency: String = "INR",
+    val budgetScope: String = "per_person",
+    val stayPlan: String = "No stay",
+    val groupType: String = "solo adult",
+    val groupSize: Int = 1,
+    val transportMode: String = "public transport",
+    val interests: String = "none specified",
+    val language: String = "English"
+)
+
 data class ChatMessage(
     val id: String,
     val isUser: Boolean,
     val text: String,
     val bilingualHighlight: BilingualText? = null,
     val attachedItinerary: Itinerary? = null,
+    val intakeSpec: TravelIntakeSpec? = null,
+    val intakeJsonRaw: String? = null,
     val timestampMillis: Long = System.currentTimeMillis()
 )
 
