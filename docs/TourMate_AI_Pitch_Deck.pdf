@@ -1,177 +1,178 @@
 %PDF-1.4
+%‚„œ”
 1 0 obj
 << /Type /Catalog /Pages 2 0 R >>
 endobj
 2 0 obj
-<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R 10 0 R] /Count 4 >>
+<< /Type /Pages /Kids [6 0 R 8 0 R 10 0 R 12 0 R] /Count 4 >>
 endobj
 3 0 obj
-<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
 endobj
 4 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
 endobj
 5 0 obj
-<< /Length 1021 >>
+<< /Length 2837 >>
 stream
-BT
-/F1 18 Tf
-54 740 Td
-(TourMate AI ? Slide 1: Problem & Solution) Tj
-/F1 11 Tf
-0 -32 Td
-(PROBLEM:) Tj
-0 -18 Td
-(- Travelers across India \(layovers, students, regional-language speakers, families\) struggle to turn) Tj
-0 -18 Td
-(  short 1-to-6 hour windows or tight budgets into safe, stress-free local trips.) Tj
-0 -18 Td
-(- Existing apps are text-heavy, English-only, miss local bus-board scripts, ignore strict return) Tj
-0 -18 Td
-(  deadlines \(risking missed night buses/trains\), and omit safety/dress-code intelligence.) Tj
-0 -18 Td
-() Tj
-0 -18 Td
-(SOLUTION ? TourMate AI:) Tj
-0 -18 Td
-(- Voice-first, multilingual AI companion \(Tamil, English, Hindi, Telugu, Malayalam, Kannada\).) Tj
-0 -18 Td
-(- Free Time Return-Buffer Guard: guarantees stops finish before bus/train/meeting deadlines.) Tj
-0 -18 Td
-(- Bilingual Dual-Script Cards + full-screen 'Show to Driver / Conductor' bus-board card.) Tj
-0 -18 Td
-(- Budget Optimizer: outskirts stay savings, group-size vehicle match, and crowd balancing.) Tj
-0 -18 Td
-ET
+1 1 1 rg 0 0 792 540 re f
+0.05 0.30 0.28 rg 0 448 792 92 re f
+0.72 0.94 0.90 rg BT /F2 10 Tf 40 516 Td (Slide 1 of 4  |  TourMate AI) Tj ET
+1 1 1 rg BT /F2 22 Tf 40 486 Td (Problem & Solution) Tj ET
+0.84 0.95 0.93 rg BT /F1 11 Tf 40 464 Td (Turning short layovers and tight budgets into safe, voice-first regional travel) Tj ET
+0.965 0.98 0.98 rg 36 322.5 720 105.5 re f
+0.83 0.89 0.89 RG 0.8 w 36 322.5 720 105.5 re S
+0.07 0.48 0.44 rg 36 322.5 5 105.5 re f
+0.05 0.30 0.28 rg BT /F2 11.5 Tf 52 408.0 Td (THE PROBLEM) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 391.0 Td (- Travelers across India - regional-language speakers, solo professionals with 1-6 hour layovers,) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 377.5 Td (  students, and families - struggle to plan safe, affordable local trips.) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 364.0 Td (- Existing travel apps force login walls, rely on English-only text forms, omit regional bus-board) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 350.5 Td (  scripts, ignore strict departure deadlines \(risking missed night buses/trains\), and lack local safety) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 337.0 Td (  or budget-stay guidance.) Tj ET
+0.965 0.98 0.98 rg 36 149.0 720 159.5 re f
+0.83 0.89 0.89 RG 0.8 w 36 149.0 720 159.5 re S
+0.07 0.48 0.44 rg 36 149.0 5 159.5 re f
+0.05 0.30 0.28 rg BT /F2 11.5 Tf 52 288.5 Td (OUR SOLUTION: TOURMATE AI) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 271.5 Td (- Instant Access, Zero Login & Zero Secret Keys: Launches directly into the travel companion with) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 258.0 Td (  optional Google Sign-In reserved only for cloud sync and group sharing.) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 244.5 Td (- Two-Stage Multilingual Travel Intake: Cleans noisy voice transcripts and code-switching \(Tamil,) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 231.0 Td (  Tanglish, Hindi, Hinglish, English\), asks 1-2 short spoken questions, confirms once, outputs clean) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 217.5 Td (  15-field JSON, and builds a zero-backtracking plan.) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 204.0 Td (- Return-Time Safety Guard \(Free Time Mode\): Guarantees stops end before bus, train, or meeting) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 190.5 Td (  deadlines using configurable return buffers and live leave-by reminders.) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 177.0 Td (- Dual-Script Cards & Budget Optimizer: Displays every stop and bus board in the user's language plus) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 163.5 Td (  local script \('Show to Driver'\), computes outskirts stay savings, and matches transport to group size.) Tj ET
+0.45 0.52 0.55 rg BT /F1 8.5 Tf 40 12 Td (TourMate AI - Voice-First Multilingual Travel Companion | GitHub & Docker Ready without Secret Keys) Tj ET
 endstream
 endobj
 6 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 540] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 5 0 R >>
 endobj
 7 0 obj
-<< /Length 916 >>
+<< /Length 2455 >>
 stream
-BT
-/F1 18 Tf
-54 740 Td
-(TourMate AI ? Slide 2: Who It Is For & Market Size) Tj
-/F1 11 Tf
-0 -32 Td
-(TARGET USERS:) Tj
-0 -18 Td
-(1. Business & Intercity Layover Travelers: 2-to-6 hour gaps between meetings and night buses/trains.) Tj
-0 -18 Td
-(2. Budget Students, Youth & Families: 1-to-3 day trips with fair UPI bill splitting and outskirts stays.) Tj
-0 -18 Td
-(3. Regional-Language & Senior Travelers: Hands-free voice mode, dual scripts, large text, SOS tools.) Tj
-0 -18 Td
-() Tj
-0 -18 Td
-(MARKET OPPORTUNITY \(INDIA\):) Tj
-0 -18 Td
-(- 2.5+ billion domestic tourist visits per year across India.) Tj
-0 -18 Td
-(- 650M+ smartphone users, majority preferring regional Indian languages and voice-first UX.) Tj
-0 -18 Td
-(- Initial beachhead: South India intercity bus/rail corridor \(Coimbatore, Madurai, Kodaikanal,) Tj
-0 -18 Td
-(  Chennai, Bengaluru\) serving 15M+ monthly intercity transit passengers.) Tj
-0 -18 Td
-ET
+1 1 1 rg 0 0 792 540 re f
+0.05 0.30 0.28 rg 0 448 792 92 re f
+0.72 0.94 0.90 rg BT /F2 10 Tf 40 516 Td (Slide 2 of 4  |  TourMate AI) Tj ET
+1 1 1 rg BT /F2 22 Tf 40 486 Td (Who It Is For & Market Opportunity) Tj ET
+0.84 0.95 0.93 rg BT /F1 11 Tf 40 464 Td (Built for India's regional-first commuters, layover travelers, and budget groups) Tj ET
+0.965 0.98 0.98 rg 36 309.0 720 119.0 re f
+0.83 0.89 0.89 RG 0.8 w 36 309.0 720 119.0 re S
+0.07 0.48 0.44 rg 36 309.0 5 119.0 re f
+0.05 0.30 0.28 rg BT /F2 11.5 Tf 52 408.0 Td (PRIMARY USER SEGMENTS) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 391.0 Td (- 1. Short-Layover & Business Travelers: Professionals with 2-6 hour gaps between meetings and night) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 377.5 Td (  buses/trains in Tier-1 and Tier-2 hubs \(Coimbatore, Madurai, Chennai\).) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 364.0 Td (- 2. Budget Students, Youth & Families: Groups planning 1-3 day trips wanting zero-backtracking routes,) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 350.5 Td (  public transit/annadhanam picks, outskirts stays, and fair UPI bill splits.) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 337.0 Td (- 3. Regional-Language & Senior Travelers: People who prefer speaking Tamil, Hindi, Telugu, Malayalam,) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 323.5 Td (  or Kannada and need dual-script bus boards, large-text mode, and 1-tap SOS tools.) Tj ET
+0.965 0.98 0.98 rg 36 189.5 720 105.5 re f
+0.83 0.89 0.89 RG 0.8 w 36 189.5 720 105.5 re S
+0.07 0.48 0.44 rg 36 189.5 5 105.5 re f
+0.05 0.30 0.28 rg BT /F2 11.5 Tf 52 275.0 Td (ADDRESSABLE MARKET \(INDIA\)) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 258.0 Td (- 2.5+ Billion domestic tourist visits per year across India \(Ministry of Tourism\).) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 244.5 Td (- 650M+ smartphone users in India, where the majority of next-wave travelers prefer regional Indian) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 231.0 Td (  languages and voice-first interfaces over English forms.) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 217.5 Td (- Initial Beachhead: South India intercity bus/rail corridor \(Coimbatore, Madurai, Kodaikanal, Chennai,) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 204.0 Td (  Bengaluru\) serving 15M+ monthly intercity transit passengers.) Tj ET
+0.45 0.52 0.55 rg BT /F1 8.5 Tf 40 12 Td (TourMate AI - Voice-First Multilingual Travel Companion | GitHub & Docker Ready without Secret Keys) Tj ET
 endstream
 endobj
 8 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 9 0 R >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 540] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 7 0 R >>
 endobj
 9 0 obj
-<< /Length 1147 >>
+<< /Length 3023 >>
 stream
-BT
-/F1 18 Tf
-54 740 Td
-(TourMate AI ? Slide 3: Dependencies & Cost / Outage Resilience) Tj
-/F1 11 Tf
-0 -32 Td
-(SERVICES & MODELS USED:) Tj
-0 -18 Td
-(- Voice I/O: On-device Android SpeechRecognizer & TextToSpeech \(zero per-call cost\).) Tj
-0 -18 Td
-(- AI Reasoning: Firebase AI Logic \(gemini-3.8-flash primary + gemini-3.5-flash-lite fallback\).) Tj
-0 -18 Td
-(- On-Device OCR & Translation: Google ML Kit \(free, runs offline after model download\).) Tj
-0 -18 Td
-(- Weather & Backend: Keyless Open-Meteo API, Cloud Firestore, Room SQLite offline cache.) Tj
-0 -18 Td
-(- Optional Enrichment: Google Maps/Places/Routes APIs & YouTube Data API v3.) Tj
-0 -18 Td
-() Tj
-0 -18 Td
-(IF SERVICES GET COSTLY OR STOP WORKING:) Tj
-0 -18 Td
-(- Model overload/cost spike: auto-retry & fallback to fast/low-cost gemini-3.5-flash-lite.) Tj
-0 -18 Td
-(- Full AI/network outage: deterministic ReturnTimeSafetyEngine + BudgetOptimizerEngine + Room) Tj
-0 -18 Td
-(  cached city data generate complete, safe itineraries offline with zero cloud calls.) Tj
-0 -18 Td
-(- Missing Maps/YouTube keys: app starts cleanly and uses GPS coordinates & curated guides.) Tj
-0 -18 Td
-ET
+1 1 1 rg 0 0 792 540 re f
+0.05 0.30 0.28 rg 0 448 792 92 re f
+0.72 0.94 0.90 rg BT /F2 10 Tf 40 516 Td (Slide 3 of 4  |  TourMate AI) Tj ET
+1 1 1 rg BT /F2 22 Tf 40 486 Td (Dependencies & Cost / Outage Resilience) Tj ET
+0.84 0.95 0.93 rg BT /F1 11 Tf 40 464 Td (Designed to stay fast, affordable, and functional even if cloud APIs fail or spike in cost) Tj ET
+0.965 0.98 0.98 rg 36 282.0 720 146.0 re f
+0.83 0.89 0.89 RG 0.8 w 36 282.0 720 146.0 re S
+0.07 0.48 0.44 rg 36 282.0 5 146.0 re f
+0.05 0.30 0.28 rg BT /F2 11.5 Tf 52 408.0 Td (CORE TOOLS, MODELS & SERVICES USED) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 391.0 Td (- Voice I/O: On-device Android SpeechRecognizer and TextToSpeech \(zero per-call API cost; supports 6) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 377.5 Td (  Indian & English locales\).) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 364.0 Td (- AI Intake & Planner: Firebase AI Logic \(gemini-3.8-flash primary + gemini-3.5-flash-lite fallback\)) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 350.5 Td (  secured with App Check - works with zero manual API keys.) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 337.0 Td (- On-Device Vision & Translation: Google ML Kit OCR, Language ID, and Offline Translation models \(zero) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 323.5 Td (  cloud cost once cached on device\).) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 310.0 Td (- Weather, Data & Optional APIs: Keyless Open-Meteo hourly weather, Room SQLite offline cache, optional) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 296.5 Td (  Firestore sync, and optional Google Maps/Places & YouTube Data v3.) Tj ET
+0.965 0.98 0.98 rg 36 135.5 720 132.5 re f
+0.83 0.89 0.89 RG 0.8 w 36 135.5 720 132.5 re S
+0.07 0.48 0.44 rg 36 135.5 5 132.5 re f
+0.05 0.30 0.28 rg BT /F2 11.5 Tf 52 248.0 Td (WHAT HAPPENS IF SERVICES GET COSTLY OR STOP WORKING) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 231.0 Td (- Model Cost Spike or Overload: Automatic retry and failover from gemini-3.8-flash to lower-cost) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 217.5 Td (  gemini-3.5-flash-lite. Short spoken intake prompts \(<25 words\) and compact JSON minimize token spend.) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 204.0 Td (- Complete Cloud AI or Network Outage: Deterministic on-device engines \(ReturnTimeSafetyEngine,) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 190.5 Td (  BudgetOptimizerEngine, BilingualScriptEngine\) generate safe time-bounded itineraries, bus boards, and) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 177.0 Td (  outskirts savings offline from Room + seeded city hubs.) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 163.5 Td (- Maps or YouTube Quota Limit / Unset Keys: App starts cleanly with zero secret keys using keyless Open-) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 150.0 Td (  Meteo weather, GPS coordinates, curated local food ratings, and offline phrasebooks.) Tj ET
+0.45 0.52 0.55 rg BT /F1 8.5 Tf 40 12 Td (TourMate AI - Voice-First Multilingual Travel Companion | GitHub & Docker Ready without Secret Keys) Tj ET
 endstream
 endobj
 10 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 11 0 R >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 540] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 9 0 R >>
 endobj
 11 0 obj
-<< /Length 915 >>
+<< /Length 2686 >>
 stream
-BT
-/F1 18 Tf
-54 740 Td
-(TourMate AI ? Slide 4: Launch & Growth Plan) Tj
-/F1 11 Tf
-0 -32 Td
-(PHASE 1 ? Intercity Corridor & Campus Pilot \(Weeks 1-4\):) Tj
-0 -18 Td
-(- Launch with college travel clubs and daily commuters on Coimbatore - Kodaikanal - Madurai.) Tj
-0 -18 Td
-(- Onboard eco-friendly outskirts homestays \(Vadavalli, Poombarai, Thiruparankundram\).) Tj
-0 -18 Td
-() Tj
-0 -18 Td
-(PHASE 2 ? Viral Regional & Transit Loops \(Months 2-4\):) Tj
-0 -18 Td
-(- Place 'Free Time Gap' QR standees at major bus stands \(Gandhipuram, Periyar\).) Tj
-0 -18 Td
-(- WhatsApp shareable 'Trip Recap & Group Expense Split' links drive organic peer invites.) Tj
-0 -18 Td
-() Tj
-0 -18 Td
-(PHASE 3 ? Monetization \(Months 5+\):) Tj
-0 -18 Td
-(- Keep core voice planner and UPI bill splits free for retention.) Tj
-0 -18 Td
-(- Revenue via affiliate referrals for TNSTC/RedBus/IRCTC, outskirts stays, and bike rentals.) Tj
-0 -18 Td
-ET
+1 1 1 rg 0 0 792 540 re f
+0.05 0.30 0.28 rg 0 448 792 92 re f
+0.72 0.94 0.90 rg BT /F2 10 Tf 40 516 Td (Slide 4 of 4  |  TourMate AI) Tj ET
+1 1 1 rg BT /F2 22 Tf 40 486 Td (Launch & Growth Plan) Tj ET
+0.84 0.95 0.93 rg BT /F1 11 Tf 40 464 Td (Bottom-up transit corridor adoption -> WhatsApp viral group loops -> zero-markup affiliates) Tj ET
+0.965 0.98 0.98 rg 36 336.0 720 92.0 re f
+0.83 0.89 0.89 RG 0.8 w 36 336.0 720 92.0 re S
+0.07 0.48 0.44 rg 36 336.0 5 92.0 re f
+0.05 0.30 0.28 rg BT /F2 11.5 Tf 52 408.0 Td (PHASE 1: INTERCITY CORRIDOR & CAMPUS PILOT \(WEEKS 1-4\)) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 391.0 Td (- Launch with college travel clubs and daily commuters across the Coimbatore - Pollachi - Kodaikanal -) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 377.5 Td (  Madurai bus and rail corridor.) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 364.0 Td (- Partner with verified outskirts homestays and budget lodges \(Vadavalli, Poombarai, Thiruparankundram\)) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 350.5 Td (  to show transparent Rs. savings and crowd-capacity alerts.) Tj ET
+0.965 0.98 0.98 rg 36 230.0 720 92.0 re f
+0.83 0.89 0.89 RG 0.8 w 36 230.0 720 92.0 re S
+0.07 0.48 0.44 rg 36 230.0 5 92.0 re f
+0.05 0.30 0.28 rg BT /F2 11.5 Tf 52 302.0 Td (PHASE 2: BUS-STAND QR & WHATSAPP VIRAL LOOP \(MONTHS 2-4\)) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 285.0 Td (- Place 'Got 2-6 Hours Before Your Bus?' QR standees at Gandhipuram, Periyar, and CMBT bus terminals for) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 271.5 Td (  instant voice-guided layover trips.) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 258.0 Td (- Enable shareable WhatsApp 'Trip Intake + Itinerary & UPI Split' recaps so every group traveler invites) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 244.5 Td (  friends organically.) Tj ET
+0.965 0.98 0.98 rg 36 124.0 720 92.0 re f
+0.83 0.89 0.89 RG 0.8 w 36 124.0 720 92.0 re S
+0.07 0.48 0.44 rg 36 124.0 5 92.0 re f
+0.05 0.30 0.28 rg BT /F2 11.5 Tf 52 196.0 Td (PHASE 3: SUSTAINABLE MONETIZATION \(MONTHS 5+\)) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 179.0 Td (- Keep core multilingual voice intake, offline safety tools, and UPI group expense splitting 100% free) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 165.5 Td (  for high retention.) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 152.0 Td (- Monetize via affiliate referrals for TNSTC/RedBus/IRCTC tickets, budget outskirts stays, two-wheeler) Tj ET
+0.12 0.16 0.20 rg BT /F1 10.2 Tf 52 138.5 Td (  rentals, and curated local cultural experiences.) Tj ET
+0.45 0.52 0.55 rg BT /F1 8.5 Tf 40 12 Td (TourMate AI - Voice-First Multilingual Travel Companion | GitHub & Docker Ready without Secret Keys) Tj ET
 endstream
 endobj
+12 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 540] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 11 0 R >>
+endobj
 xref
-0 12
+0 13
 0000000000 65535 f 
-0000000009 00000 n 
-0000000058 00000 n 
-0000000134 00000 n 
-0000000204 00000 n 
-0000000330 00000 n 
-0000001403 00000 n 
-0000001529 00000 n 
-0000002496 00000 n 
-0000002622 00000 n 
-0000003821 00000 n 
-0000003949 00000 n 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000141 00000 n 
+0000000238 00000 n 
+0000000340 00000 n 
+0000003229 00000 n 
+0000003365 00000 n 
+0000005872 00000 n 
+0000006008 00000 n 
+0000009083 00000 n 
+0000009220 00000 n 
+0000011959 00000 n 
 trailer
-<< /Size 12 /Root 1 0 R >>
+<< /Size 13 /Root 1 0 R >>
 startxref
-4916
+12097
 %%EOF
