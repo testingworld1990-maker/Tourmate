@@ -53,7 +53,7 @@ object TravelNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_tourmate)
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
@@ -116,7 +116,7 @@ class TravelAssistantService : Service() {
         )
 
         val notification = NotificationCompat.Builder(this, TravelNotificationHelper.CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_tourmate)
             .setContentTitle("TourMate Companion • $stopName")
             .setContentText(leaveBy)
             .setOngoing(true)
@@ -140,7 +140,7 @@ class TravelAssistantService : Service() {
                 putExtra(EXTRA_STOP, nextStop)
                 putExtra(EXTRA_LEAVE_BY, leaveBy)
             }
-            ContextCompat.startForegroundService(context, intent)
+            runCatching { ContextCompat.startForegroundService(context, intent) }
         }
 
         fun stop(context: Context) {

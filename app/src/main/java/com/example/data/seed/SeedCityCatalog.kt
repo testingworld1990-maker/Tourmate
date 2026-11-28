@@ -25,11 +25,16 @@ class SeedCityCatalog @Inject constructor() {
         madurai(userLanguage)
     )
 
-    fun getCity(cityIdOrName: String, userLanguage: AppLanguage = AppLanguage.ENGLISH): CityIntelligence {
+    fun findCityOrNull(cityIdOrName: String, userLanguage: AppLanguage = AppLanguage.ENGLISH): CityIntelligence? {
         val norm = cityIdOrName.trim().lowercase()
+        if (norm.isBlank()) return null
         return getCities(userLanguage).firstOrNull {
-            it.cityId == norm || it.cityName.lowercase().contains(norm)
-        } ?: coimbatore(userLanguage)
+            it.cityId == norm || it.cityName.lowercase().contains(norm) || norm.contains(it.cityId)
+        }
+    }
+
+    fun getCity(cityIdOrName: String, userLanguage: AppLanguage = AppLanguage.ENGLISH): CityIntelligence {
+        return findCityOrNull(cityIdOrName, userLanguage) ?: coimbatore(userLanguage)
     }
 
     fun getDefaultAlerts(): List<LiveAlert> {

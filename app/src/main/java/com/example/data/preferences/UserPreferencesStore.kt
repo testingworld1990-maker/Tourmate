@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.model.AppLanguage
+import com.example.domain.model.BudgetTier
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -28,7 +29,14 @@ data class LocalAppPrefs(
     val lowBandwidthMode: Boolean = false,
     val voiceAutoSpeak: Boolean = true,
     val onboardingSeen: Boolean = false,
-    val languageChosen: Boolean = false
+    val languageChosen: Boolean = false,
+    val displayName: String = "Traveler",
+    val hometown: String = "Coimbatore",
+    val budgetTier: BudgetTier = BudgetTier.BUDGET,
+    val interests: List<String> = listOf("Nature", "Food", "Heritage"),
+    val emergencyContactName: String = "",
+    val emergencyContactPhone: String = "",
+    val personalizationConsent: Boolean = false
 )
 
 @Singleton
@@ -46,9 +54,22 @@ class UserPreferencesStore @Inject constructor(
         val VOICE_AUTO_SPEAK = booleanPreferencesKey("voice_auto_speak")
         val ONBOARDING_SEEN = booleanPreferencesKey("onboarding_seen")
         val LANGUAGE_CHOSEN = booleanPreferencesKey("language_chosen")
+        val DISPLAY_NAME = stringPreferencesKey("display_name")
+        val HOMETOWN = stringPreferencesKey("hometown")
+        val BUDGET_TIER = stringPreferencesKey("budget_tier")
+        val INTERESTS_CSV = stringPreferencesKey("interests_csv")
+        val EMERGENCY_NAME = stringPreferencesKey("emergency_name")
+        val EMERGENCY_PHONE = stringPreferencesKey("emergency_phone")
+        val CONSENT = booleanPreferencesKey("personalization_consent")
     }
 
     val prefsFlow: Flow<LocalAppPrefs> = context.tourMateDataStore.data.map { prefs ->
+        val rawInterests = prefs[Keys.INTERESTS_CSV]
+        val parsedInterests = if (rawInterests.isNullOrBlank()) {
+            listOf("Nature", "Food", "Heritage")
+        } else {
+            rawInterests.split(",").map { it.trim() }.filter { it.isNotBlank() }
+        }
         LocalAppPrefs(
             language = AppLanguage.fromCode(prefs[Keys.LANGUAGE] ?: "en"),
             themeMode = runCatching {
@@ -61,7 +82,14 @@ class UserPreferencesStore @Inject constructor(
             lowBandwidthMode = prefs[Keys.LOW_BANDWIDTH] ?: false,
             voiceAutoSpeak = prefs[Keys.VOICE_AUTO_SPEAK] ?: true,
             onboardingSeen = prefs[Keys.ONBOARDING_SEEN] ?: false,
-            languageChosen = prefs[Keys.LANGUAGE_CHOSEN] ?: false
+            languageChosen = prefs[Keys.LANGUAGE_CHOSEN] ?: false,
+            displayName = prefs[Keys.DISPLAY_NAME] ?: "Traveler",
+            hometown = prefs[Keys.HOMETOWN] ?: "Coimbatore",
+            budgetTier = BudgetTier.fromRaw(prefs[Keys.BUDGET_TIER] ?: BudgetTier.BUDGET.name),
+            interests = parsedInterests,
+            emergencyContactName = prefs[Keys.EMERGENCY_NAME] ?: "",
+            emergencyContactPhone = prefs[Keys.EMERGENCY_PHONE] ?: "",
+            personalizationConsent = prefs[Keys.CONSENT] ?: false
         )
     }
 
@@ -78,6 +106,31 @@ class UserPreferencesStore @Inject constructor(
 
     suspend fun setDynamicColor(enabled: Boolean) {
         context.tourMateDataStore.edit { it[Keys.DYNAMIC_COLOR] = enabled }
+    }
+
+    suspend fun saveLocalOnboarding(
+        displayName: String,
+        hometown: String,
+        budgetTier: BudgetTier,
+        interests: List<String>,
+        emergencyName: String,
+        emergencyPhone: String,
+        consent: Boolean,
+        wheelchairOnly: Boolean,
+        largeText: Boolean
+    ) {
+        context.tourMateDataStore.edit { prefs ->
+            prefs[Keys.ONBOARDING_SEEN] = true
+            prefs[Keys.DISPLAY_NAME] = displayName.ifBlank { "Traveler" }
+            prefs[Keys.HOMETOWN] = hometown
+            prefs[Keys.BUDGET_TIER] = budgetTier.name
+            prefs[Keys.INTERESTS_CSV] = interests.joinToString(",")
+            prefs[Keys.EMERGENCY_NAME] = emergencyName
+            prefs[Keys.EMERGENCY_PHONE] = emergencyPhone
+            prefs[Keys.CONSENT] = consent
+            prefs[Keys.WHEELCHAIR_ONLY] = wheelchairOnly
+            prefs[Keys.LARGE_TEXT] = largeText
+        }
     }
 
     suspend fun updateAccessibility(

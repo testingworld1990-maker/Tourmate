@@ -23,7 +23,6 @@ import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,7 +39,6 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.platform.VoiceAssistantManager
 import com.example.ui.screens.AlertsCenterScreen
-import com.example.ui.screens.AuthAndSplashScreen
 import com.example.ui.screens.BudgetCompareScreen
 import com.example.ui.screens.CameraTranslatorScreen
 import com.example.ui.screens.FoodExplorerScreen
@@ -106,37 +104,35 @@ fun TourMateAppRoot(
 ) {
     val authFlow = remember { authStateFlow() }
     val currentUser by authFlow.collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+    val communityVm: GroupAndCommunityViewModel = hiltViewModel()
+    val prefs by mainViewModel.localPrefs.collectAsStateWithLifecycle()
 
-    val user = currentUser
-    if (user == null) {
-        AuthAndSplashScreen(onAuthenticated = {})
-    } else {
-        key(user.uid) {
-            val communityVm: GroupAndCommunityViewModel = hiltViewModel()
-            LaunchedEffect(user.uid) {
-                mainViewModel.bindAuthenticatedUser(user.uid)
-                communityVm.bindUser(user.uid)
-            }
-            AuthenticatedTourMateShell(
-                widthSizeClass = widthSizeClass,
-                mainViewModel = mainViewModel,
-                communityVm = communityVm,
-                voiceManager = voiceManager,
-                defaultDisplayName = user.displayName ?: "Traveler"
-            )
-        }
+    LaunchedEffect(currentUser?.uid) {
+        val uid = currentUser?.uid.orEmpty()
+        mainViewModel.bindAuthenticatedUser(uid)
+        communityVm.bindUser(uid)
     }
+
+    TourMateShell(
+        widthSizeClass = widthSizeClass,
+        mainViewModel = mainViewModel,
+        communityVm = communityVm,
+        voiceManager = voiceManager,
+        isSignedIn = currentUser != null,
+        defaultDisplayName = currentUser?.displayName ?: prefs.displayName
+    )
 }
 
 @Composable
-private fun AuthenticatedTourMateShell(
+private fun TourMateShell(
     widthSizeClass: WindowWidthSizeClass,
     mainViewModel: TourMateMainViewModel,
     communityVm: GroupAndCommunityViewModel,
     voiceManager: VoiceAssistantManager,
+    isSignedIn: Boolean,
     defaultDisplayName: String
 ) {
-    val prefs by mainViewModel.localPrefs.collectAsStateWithLifecycle()
+    val persistedPrefs by mainViewModel.persistedPrefs.collectAsStateWithLifecycle()
     val banner by mainViewModel.feedbackBanner.collectAsStateWithLifecycle()
     val groupBanner by communityVm.statusBanner.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -152,6 +148,14 @@ private fun AuthenticatedTourMateShell(
             snackbarHostState.showSnackbar(groupBanner!!)
             communityVm.clearBanner()
         }
+    }
+
+    val prefs = persistedPrefs
+    if (prefs == null) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.CircularProgressIndicator()
+        }
+        return
     }
 
     val startDestination: Any = when {
@@ -345,6 +349,7 @@ private fun AuthenticatedTourMateShell(
                         BudgetCompareScreen(
                             viewModel = mainViewModel,
                             communityVm = communityVm,
+                            isSignedIn = isSignedIn,
                             onBack = { navController.popBackStack() }
                         )
                     }
@@ -356,6 +361,7 @@ private fun AuthenticatedTourMateShell(
                             stopId = args.stopId,
                             viewModel = mainViewModel,
                             communityVm = communityVm,
+                            isSignedIn = isSignedIn,
                             onBack = { navController.popBackStack() }
                         )
                     }
@@ -393,6 +399,7 @@ private fun AuthenticatedTourMateShell(
                     composable<GroupTripRoute> {
                         GroupTripScreen(
                             communityVm = communityVm,
+                            isSignedIn = isSignedIn,
                             onBack = { navController.popBackStack() }
                         )
                     }
@@ -407,6 +414,7 @@ private fun AuthenticatedTourMateShell(
                     composable<SettingsRoute> {
                         SettingsScreen(
                             viewModel = mainViewModel,
+                            isSignedIn = isSignedIn,
                             onBack = { navController.popBackStack() },
                             onDataDeleted = {
                                 navController.navigate(LanguageSelectRoute) {

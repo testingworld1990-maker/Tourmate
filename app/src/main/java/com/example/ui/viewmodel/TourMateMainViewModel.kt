@@ -84,8 +84,13 @@ class TourMateMainViewModel @Inject constructor(
 
     private val activeUid = MutableStateFlow("")
 
-    val localPrefs: StateFlow<LocalAppPrefs> = prefsStore.prefsFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), LocalAppPrefs())
+    val persistedPrefs: StateFlow<LocalAppPrefs?> = prefsStore.prefsFlow
+        .map<LocalAppPrefs, LocalAppPrefs?> { it }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val localPrefs: StateFlow<LocalAppPrefs> = persistedPrefs
+        .map { it ?: LocalAppPrefs() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, LocalAppPrefs())
 
     val userProfile: StateFlow<UserProfile?> = activeUid
         .flatMapLatest { uid ->
@@ -177,22 +182,57 @@ class TourMateMainViewModel @Inject constructor(
     }
 
     fun bindAuthenticatedUser(uid: String) {
-        if (activeUid.value == uid) return
+        if (activeUid.value == uid) {
+            if (uid.isBlank()) {
+                voiceManager.initializeTts(localPrefs.value.language)
+            }
+            return
+        }
         activeUid.value = uid
         viewModelScope.launch {
             val lang = localPrefs.value.language
             voiceManager.initializeTts(lang)
+            if (uid.isBlank()) return@launch
             val fbUser = Firebase.auth.currentUser
             if (fbUser != null && userProfile.value == null) {
                 val seededProfile = UserProfile(
                     userId = uid,
-                    displayName = fbUser.displayName ?: "Traveler",
+                    displayName = fbUser.displayName ?: localPrefs.value.displayName,
                     preferredLanguage = lang,
+                    budgetTier = localPrefs.value.budgetTier,
+                    hometown = localPrefs.value.hometown,
+                    interests = localPrefs.value.interests,
+                    emergencyContactName = localPrefs.value.emergencyContactName,
+                    emergencyContactPhone = localPrefs.value.emergencyContactPhone,
+                    personalizationConsent = localPrefs.value.personalizationConsent,
                     onboardingDone = localPrefs.value.onboardingSeen
                 )
                 firestoreRepo.upsertUserProfile(seededProfile)
             }
         }
+    }
+
+    private fun effectiveUserProfile(): UserProfile {
+        val cloud = userProfile.value
+        if (cloud != null) return cloud
+        val p = localPrefs.value
+        return UserProfile(
+            userId = activeUid.value,
+            displayName = p.displayName,
+            preferredLanguage = p.language,
+            budgetTier = p.budgetTier,
+            hometown = p.hometown,
+            interests = p.interests,
+            emergencyContactName = p.emergencyContactName,
+            emergencyContactPhone = p.emergencyContactPhone,
+            personalizationConsent = p.personalizationConsent,
+            seniorFriendlyMode = p.seniorFriendlyMode,
+            largeTextMode = p.largeTextMode,
+            wheelchairOnlyFilter = p.wheelchairOnlyFilter,
+            lowBandwidthMode = p.lowBandwidthMode,
+            voiceEnabled = p.voiceAutoSpeak,
+            onboardingDone = p.onboardingSeen
+        )
     }
 
     fun clearBanner() {
@@ -228,8 +268,10 @@ class TourMateMainViewModel @Inject constructor(
             prefsStore.setLanguage(language)
             voiceManager.initializeTts(language)
             activeChat = null
-            userProfile.value?.let { current ->
-                firestoreRepo.upsertUserProfile(current.copy(preferredLanguage = language))
+            if (activeUid.value.isNotBlank()) {
+                userProfile.value?.let { current ->
+                    firestoreRepo.upsertUserProfile(current.copy(preferredLanguage = language))
+                }
             }
             refreshCityLiveData(_selectedCityId.value)
         }
@@ -248,8 +290,17 @@ class TourMateMainViewModel @Inject constructor(
         largeText: Boolean
     ) {
         viewModelScope.launch {
-            prefsStore.markOnboardingSeen(true)
-            prefsStore.updateAccessibility(wheelchairOnly = wheelchairOnly, largeText = largeText)
+            prefsStore.saveLocalOnboarding(
+                displayName = displayName,
+                hometown = hometown,
+                budgetTier = budgetTier,
+                interests = interests,
+                emergencyName = emergencyName,
+                emergencyPhone = emergencyPhone,
+                consent = consent,
+                wheelchairOnly = wheelchairOnly,
+                largeText = largeText
+            )
             val uid = activeUid.value
             if (uid.isNotBlank()) {
                 val profile = UserProfile(
@@ -306,12 +357,16 @@ class TourMateMainViewModel @Inject constructor(
         val plan = _currentItinerary.value ?: return
         viewModelScope.launch {
             offlineRepo.cacheItineraryOffline(plan)
+            if (activeUid.value.isBlank() || Firebase.auth.currentUser == null) {
+                _feedbackBanner.value = "Trip saved offline on device! (Optional: sign in in Settings to sync to cloud.)"
+                return@launch
+            }
             val leaveLabel = scriptEngine.formatMinutesOfDay(plan.mustReturnByMinute)
             val res = firestoreRepo.saveTrip(plan, groupSize = 2, mustReturnByLabel = leaveLabel)
             _feedbackBanner.value = if (res.isSuccess) {
                 "Trip saved to Cloud & Offline cache!"
             } else {
-                "Saved offline. Cloud sync failed: ${res.exceptionOrNull()?.localizedMessage}"
+                "Saved offline on device."
             }
         }
     }
@@ -319,7 +374,9 @@ class TourMateMainViewModel @Inject constructor(
     fun deleteSavedTrip(tripId: String) {
         viewModelScope.launch {
             offlineRepo.deleteCachedItinerary(tripId)
-            firestoreRepo.deleteSavedTrip(tripId)
+            if (activeUid.value.isNotBlank() && Firebase.auth.currentUser != null) {
+                firestoreRepo.deleteSavedTrip(tripId)
+            }
         }
     }
 
@@ -335,6 +392,15 @@ class TourMateMainViewModel @Inject constructor(
         voiceManager.stopSpeaking()
     }
 
+    fun resetVoiceConversation() {
+        voiceManager.stopListening()
+        voiceManager.stopSpeaking()
+        activeChat = null
+        _chatMessages.value = emptyList()
+        _aiStatusMessage.value = null
+        _isAiBusy.value = false
+    }
+
     fun sendVoiceOrTextMessage(userPrompt: String) {
         if (userPrompt.isBlank()) return
         val lang = localPrefs.value.language
@@ -348,37 +414,50 @@ class TourMateMainViewModel @Inject constructor(
         _aiStatusMessage.value = "TourMate is thinking..."
 
         viewModelScope.launch {
-            // Auto-infer city & free-time mode if user asks naturally
+            val conversationText = _chatMessages.value.joinToString(" ") { it.text }.lowercase()
+            val matchedSeedCity = when {
+                conversationText.contains("kodaikanal") || conversationText.contains("kodai") ->
+                    seedCatalog.getCity("kodaikanal", lang)
+                conversationText.contains("madurai") ->
+                    seedCatalog.getCity("madurai", lang)
+                conversationText.contains("coimbatore") || conversationText.contains("kovai") ->
+                    seedCatalog.getCity("coimbatore", lang)
+                else -> null
+            }
+
             val lower = userPrompt.lowercase()
-            val inferredCity = when {
-                lower.contains("kodaikanal") || lower.contains("kodai") -> "Kodaikanal"
-                lower.contains("madurai") -> "Madurai"
-                lower.contains("coimbatore") || lower.contains("kovai") -> "Coimbatore"
-                else -> getSelectedCity().cityName
+            val hasPlanningIntent = lower.contains("hour") || lower.contains("meeting") ||
+                lower.contains("delay") || lower.contains("gap") ||
+                lower.contains("day") || lower.contains("weekend") ||
+                lower.contains("leave") || lower.contains("trip") ||
+                lower.contains("plan") || lower.contains("budget")
+
+            var attachedPlan: Itinerary? = null
+            if (matchedSeedCity != null && hasPlanningIntent) {
+                val inferredMode = when {
+                    lower.contains("hour") || lower.contains("meeting") || lower.contains("delay") || lower.contains("gap") -> TripMode.FREE_TIME
+                    lower.contains("3 day") || lower.contains("2 day") || lower.contains("weekend") || lower.contains("leave") -> TripMode.MULTI_DAY
+                    else -> TripMode.SINGLE_DAY
+                }
+                val req = TripRequest(
+                    destination = matchedSeedCity.cityName,
+                    mode = inferredMode,
+                    durationHours = if (inferredMode == TripMode.FREE_TIME) 6 else 48,
+                    budgetInr = Regex("(\\d{3,5})").find(conversationText)?.groupValues?.get(1)?.toIntOrNull() ?: 3500
+                )
+                attachedPlan = itineraryUseCase.buildSafeItinerary(req, lang)
+                _currentItinerary.value = attachedPlan
+                _selectedCityId.value = matchedSeedCity.cityId
             }
-            val inferredMode = when {
-                lower.contains("hour") || lower.contains("meeting") || lower.contains("delay") || lower.contains("gap") -> TripMode.FREE_TIME
-                lower.contains("3 day") || lower.contains("weekend") || lower.contains("leave") -> TripMode.MULTI_DAY
-                else -> TripMode.SINGLE_DAY
-            }
-            val req = TripRequest(
-                destination = inferredCity,
-                mode = inferredMode,
-                durationHours = if (inferredMode == TripMode.FREE_TIME) 6 else 48,
-                budgetInr = Regex("(\\d{3,5})").find(lower)?.groupValues?.get(1)?.toIntOrNull() ?: 3500
-            )
-            val generatedPlan = itineraryUseCase.buildSafeItinerary(req, lang)
-            _currentItinerary.value = generatedPlan
-            val inferredCityObj = seedCatalog.getCity(inferredCity, lang)
-            _selectedCityId.value = inferredCityObj.cityId
 
             val priorHistory = _chatMessages.value.dropLast(1)
-            val chat = activeChat ?: aiRepo.startVoiceChatSession(lang, userProfile.value, priorHistory).also { activeChat = it }
+            val effProfile = effectiveUserProfile()
+            val chat = activeChat ?: aiRepo.startVoiceChatSession(lang, effProfile, priorHistory).also { activeChat = it }
             val turnOutcome = aiRepo.sendVoiceTurn(
                 chat = chat,
                 userText = userPrompt,
                 preferredLanguage = lang,
-                profile = userProfile.value,
+                profile = effProfile,
                 priorHistory = priorHistory,
                 onToolStatus = { _aiStatusMessage.value = it }
             )
@@ -392,20 +471,25 @@ class TourMateMainViewModel @Inject constructor(
                     id = "a_${System.currentTimeMillis()}",
                     isUser = false,
                     text = replyText,
-                    bilingualHighlight = inferredCityObj.bilingualName,
-                    attachedItinerary = generatedPlan
+                    bilingualHighlight = matchedSeedCity?.bilingualName,
+                    attachedItinerary = attachedPlan
                 )
                 _chatMessages.value = _chatMessages.value + aiMsg
                 if (localPrefs.value.voiceAutoSpeak) {
                     voiceManager.speak(replyText, lang)
                 }
             }.onFailure { err ->
+                val fallbackHint = if (attachedPlan != null) {
+                    " Your offline-safe ${attachedPlan.title} is ready below."
+                } else {
+                    ""
+                }
                 val errMsg = ChatMessage(
                     id = "e_${System.currentTimeMillis()}",
                     isUser = false,
-                    text = "AI assistant temporarily unavailable (${err.localizedMessage ?: "high demand"}). Your safe ${generatedPlan.title} is ready below — tap to view or try again shortly.",
-                    bilingualHighlight = inferredCityObj.bilingualName,
-                    attachedItinerary = generatedPlan
+                    text = "AI service error: ${err.localizedMessage ?: "Unable to reach Gemini right now."}$fallbackHint",
+                    bilingualHighlight = matchedSeedCity?.bilingualName,
+                    attachedItinerary = attachedPlan
                 )
                 _chatMessages.value = _chatMessages.value + errMsg
             }
@@ -464,6 +548,12 @@ class TourMateMainViewModel @Inject constructor(
         }
     }
 
+    suspend fun refreshLocationNow(): Pair<Double, Double>? {
+        val coords = locationHelper.getLastKnownLatLng()
+        if (coords != null) _lastLatLng.value = coords
+        return coords ?: _lastLatLng.value
+    }
+
     fun togglePackingItem(id: String, checked: Boolean) {
         viewModelScope.launch { offlineRepo.togglePackingItem(id, checked) }
     }
@@ -502,27 +592,31 @@ class TourMateMainViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             prefsStore.updateAccessibility(seniorFriendly, largeText, wheelchairOnly, lowBandwidth, voiceAutoSpeak)
-            userProfile.value?.let { current ->
-                firestoreRepo.upsertUserProfile(
-                    current.copy(
-                        seniorFriendlyMode = seniorFriendly ?: current.seniorFriendlyMode,
-                        largeTextMode = largeText ?: current.largeTextMode,
-                        wheelchairOnlyFilter = wheelchairOnly ?: current.wheelchairOnlyFilter,
-                        lowBandwidthMode = lowBandwidth ?: current.lowBandwidthMode,
-                        voiceEnabled = voiceAutoSpeak ?: current.voiceEnabled
+            if (activeUid.value.isNotBlank() && Firebase.auth.currentUser != null) {
+                userProfile.value?.let { current ->
+                    firestoreRepo.upsertUserProfile(
+                        current.copy(
+                            seniorFriendlyMode = seniorFriendly ?: current.seniorFriendlyMode,
+                            largeTextMode = largeText ?: current.largeTextMode,
+                            wheelchairOnlyFilter = wheelchairOnly ?: current.wheelchairOnlyFilter,
+                            lowBandwidthMode = lowBandwidth ?: current.lowBandwidthMode,
+                            voiceEnabled = voiceAutoSpeak ?: current.voiceEnabled
+                        )
                     )
-                )
+                }
             }
         }
     }
 
     fun deleteAllMyData(onComplete: () -> Unit) {
         viewModelScope.launch {
-            firestoreRepo.deleteAllUserCloudData()
+            if (activeUid.value.isNotBlank() && Firebase.auth.currentUser != null) {
+                firestoreRepo.deleteAllUserCloudData()
+            }
             offlineRepo.clearAllUserLocalData()
             prefsStore.clearAll()
             _chatMessages.value = emptyList()
-            _feedbackBanner.value = "All cloud profile, trip, and local data deleted."
+            _feedbackBanner.value = "All personal profile, trip, and local data deleted."
             onComplete()
         }
     }

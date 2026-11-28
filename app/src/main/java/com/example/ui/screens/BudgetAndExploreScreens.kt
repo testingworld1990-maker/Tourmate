@@ -79,6 +79,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.platform.ExternalIntentHelper
 import com.example.platform.VoiceAssistantManager
+import com.example.ui.auth.GoogleSignInButton
 import com.example.ui.components.BilingualPlaceBox
 import com.example.ui.components.EcoLocalBadge
 import com.example.ui.components.SafetyScoreBadge
@@ -87,11 +88,14 @@ import com.example.ui.theme.AlertOrange
 import com.example.ui.theme.SafeGreen
 import com.example.ui.viewmodel.GroupAndCommunityViewModel
 import com.example.ui.viewmodel.TourMateMainViewModel
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 
 @Composable
 fun BudgetCompareScreen(
     viewModel: TourMateMainViewModel,
     communityVm: GroupAndCommunityViewModel,
+    isSignedIn: Boolean = false,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -207,11 +211,19 @@ fun BudgetCompareScreen(
                             }
                         }
 
-                        FilledTonalButton(
-                            onClick = { communityVm.registerStayDemand(stay.id, city.cityName, stay.name, maxCap) },
-                            modifier = Modifier.testTag("stay_interest_${stay.id}")
-                        ) {
-                            Text("Check Crowd & Reserve Intent")
+                        if (isSignedIn) {
+                            FilledTonalButton(
+                                onClick = { communityVm.registerStayDemand(stay.id, city.cityName, stay.name, maxCap) },
+                                modifier = Modifier.testTag("stay_interest_${stay.id}")
+                            ) {
+                                Text("Check Crowd & Reserve Intent")
+                            }
+                        } else {
+                            Text(
+                                "Using local crowd estimates. Sign in with Google in Settings to sync live demand counters.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -227,6 +239,7 @@ fun PlaceDetailScreen(
     stopId: String,
     viewModel: TourMateMainViewModel,
     communityVm: GroupAndCommunityViewModel,
+    isSignedIn: Boolean = false,
     onBack: () -> Unit
 ) {
     val prefs by viewModel.localPrefs.collectAsStateWithLifecycle()
@@ -297,43 +310,54 @@ fun PlaceDetailScreen(
                 }
             }
 
-            // Community Tips & Moderation
+            // Community Tips & Moderation (Cloud-synced when signed in)
             Text("Community Traveler Tips", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = newTipText,
-                    onValueChange = { newTipText = it },
-                    label = { Text("Share an authentic local tip") },
-                    modifier = Modifier.weight(1f).testTag("community_tip_input"),
-                    singleLine = true
-                )
-                Button(
-                    onClick = {
-                        if (newTipText.trim().length >= 5) {
-                            communityVm.postTip(city.cityName, stop.name.userScript, newTipText)
-                            newTipText = ""
-                        }
-                    },
-                    modifier = Modifier.testTag("post_tip_button")
-                ) { Text("Post") }
-            }
+            if (!isSignedIn) {
+                var signInErr by remember { mutableStateOf<String?>(null) }
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Optional: Sign in with Google to view and post live traveler tips for ${city.cityName}.")
+                        signInErr?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall) }
+                        GoogleSignInButton(onAuthSuccess = { signInErr = null }, onAuthError = { signInErr = it })
+                    }
+                }
+            } else {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = newTipText,
+                        onValueChange = { newTipText = it },
+                        label = { Text("Share an authentic local tip") },
+                        modifier = Modifier.weight(1f).testTag("community_tip_input"),
+                        singleLine = true
+                    )
+                    Button(
+                        onClick = {
+                            if (newTipText.trim().length >= 5) {
+                                communityVm.postTip(city.cityName, stop.name.userScript, newTipText)
+                                newTipText = ""
+                            }
+                        },
+                        modifier = Modifier.testTag("post_tip_button")
+                    ) { Text("Post") }
+                }
 
-            cityTips.forEach { tip ->
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("${tip.authorName} • ${tip.placeName}", style = MaterialTheme.typography.labelLarge)
-                        Text(tip.tipText, style = MaterialTheme.typography.bodyMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            AssistChip(
-                                onClick = { communityVm.upvoteTip(tip.id) },
-                                leadingIcon = { Icon(Icons.Rounded.ThumbUp, contentDescription = "Upvote tip", modifier = Modifier.size(16.dp)) },
-                                label = { Text("Helpful (${tip.helpfulCount})") }
-                            )
-                            AssistChip(
-                                onClick = { communityVm.reportTip(tip) },
-                                leadingIcon = { Icon(Icons.Rounded.Flag, contentDescription = "Report tip", modifier = Modifier.size(16.dp)) },
-                                label = { Text("Report") }
-                            )
+                cityTips.forEach { tip ->
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("${tip.authorName} • ${tip.placeName}", style = MaterialTheme.typography.labelLarge)
+                            Text(tip.tipText, style = MaterialTheme.typography.bodyMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                AssistChip(
+                                    onClick = { communityVm.upvoteTip(tip.id) },
+                                    leadingIcon = { Icon(Icons.Rounded.ThumbUp, contentDescription = "Upvote tip", modifier = Modifier.size(16.dp)) },
+                                    label = { Text("Helpful (${tip.helpfulCount})") }
+                                )
+                                AssistChip(
+                                    onClick = { communityVm.reportTip(tip) },
+                                    leadingIcon = { Icon(Icons.Rounded.Flag, contentDescription = "Report tip", modifier = Modifier.size(16.dp)) },
+                                    label = { Text("Report") }
+                                )
+                            }
                         }
                     }
                 }
@@ -456,6 +480,7 @@ fun CameraTranslatorScreen(
     }
     var customSignText by remember { mutableStateOf("") }
     var imageCaptureRef by remember { mutableStateOf<ImageCapture?>(null) }
+    var cameraBindError by remember { mutableStateOf<String?>(null) }
 
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -478,7 +503,7 @@ fun CameraTranslatorScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                if (hasCameraPerm) {
+                if (hasCameraPerm && cameraBindError == null) {
                     Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().height(230.dp)) {
                         AndroidView(
                             factory = { ctx ->
@@ -499,7 +524,10 @@ fun CameraTranslatorScreen(
                                             preview,
                                             capture
                                         )
-                                    }.onFailure { Log.w("CameraX", "Camera bind error", it) }
+                                    }.onFailure {
+                                        Log.w("CameraX", "Camera bind error", it)
+                                        cameraBindError = it.localizedMessage ?: "Back camera unavailable on this device."
+                                    }
                                 }, ContextCompat.getMainExecutor(ctx))
                                 previewView
                             },
@@ -530,6 +558,13 @@ fun CameraTranslatorScreen(
                         Icon(Icons.Rounded.CameraAlt, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text("Scan & Translate Signboard")
+                    }
+                } else if (cameraBindError != null) {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Camera Preview Unavailable", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("No rear camera feed detected on this device/emulator. Paste or type any signboard text below to translate offline!")
+                        }
                     }
                 } else {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {

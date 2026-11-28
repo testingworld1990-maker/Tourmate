@@ -36,6 +36,7 @@ class VoiceAssistantManager @Inject constructor(
 
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var pendingUtterance: Pair<String, AppLanguage>? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var currentLanguage: AppLanguage = AppLanguage.ENGLISH
 
@@ -46,6 +47,11 @@ class VoiceAssistantManager @Inject constructor(
                 if (status == TextToSpeech.SUCCESS) {
                     ttsReady = true
                     applyLocale(currentLanguage)
+                    pendingUtterance?.let { (pendingText, pendingLang) ->
+                        pendingUtterance = null
+                        applyLocale(pendingLang)
+                        tts?.speak(pendingText, TextToSpeech.QUEUE_FLUSH, null, "tm_utt_${System.currentTimeMillis()}")
+                    }
                 } else {
                     Log.w(TAG, "TTS initialization status: $status")
                 }
@@ -81,17 +87,24 @@ class VoiceAssistantManager @Inject constructor(
     }
 
     fun speak(text: String, language: AppLanguage) {
-        if (text.isBlank()) return
+        val cleanText = text
+            .replace(Regex("```[\\s\\S]*?```"), "")
+            .replace(Regex("[#*_`>]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        if (cleanText.isBlank()) return
         currentLanguage = language
         if (!ttsReady) {
+            pendingUtterance = cleanText to language
             initializeTts(language)
-        } else {
-            applyLocale(language)
+            return
         }
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "tm_utt_${System.currentTimeMillis()}")
+        applyLocale(language)
+        tts?.speak(cleanText, TextToSpeech.QUEUE_FLUSH, null, "tm_utt_${System.currentTimeMillis()}")
     }
 
     fun stopSpeaking() {
+        pendingUtterance = null
         tts?.stop()
         if (_state.value is VoiceIoState.Speaking) {
             _state.value = VoiceIoState.Idle

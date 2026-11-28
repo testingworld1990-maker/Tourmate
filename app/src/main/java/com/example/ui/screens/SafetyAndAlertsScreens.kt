@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,6 +59,7 @@ import com.example.ui.theme.AlertOrange
 import com.example.ui.theme.AlertRed
 import com.example.ui.theme.SafeGreen
 import com.example.ui.viewmodel.TourMateMainViewModel
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -68,19 +70,37 @@ fun SafetySosScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val prefs by viewModel.localPrefs.collectAsStateWithLifecycle()
     val profile by viewModel.userProfile.collectAsStateWithLifecycle()
     val stations by viewModel.emergencyContacts.collectAsStateWithLifecycle()
     val lastLatLng by viewModel.lastLatLng.collectAsStateWithLifecycle()
     val city = viewModel.getSelectedCity()
+    val scope = rememberCoroutineScope()
+    val emergencyPhone = profile?.emergencyContactPhone?.ifBlank { prefs.emergencyContactPhone }
+        ?: prefs.emergencyContactPhone
+
+    fun launchSosWithFreshCoords() {
+        scope.launch {
+            val coords = viewModel.refreshLocationNow() ?: lastLatLng
+            ExternalIntentHelper.shareSosLocation(
+                context = context,
+                emergencyContactPhone = emergencyPhone,
+                city = city.cityName,
+                lat = coords?.first,
+                lng = coords?.second
+            )
+        }
+    }
 
     val locationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
         if (grants.values.any { it }) {
-            viewModel.refreshLocation()
+            launchSosWithFreshCoords()
+        } else {
             ExternalIntentHelper.shareSosLocation(
                 context = context,
-                emergencyContactPhone = profile?.emergencyContactPhone.orEmpty(),
+                emergencyContactPhone = emergencyPhone,
                 city = city.cityName,
                 lat = lastLatLng?.first,
                 lng = lastLatLng?.second
@@ -110,14 +130,7 @@ fun SafetySosScreen(
                         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                         val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
                         if (fine || coarse) {
-                            viewModel.refreshLocation()
-                            ExternalIntentHelper.shareSosLocation(
-                                context = context,
-                                emergencyContactPhone = profile?.emergencyContactPhone.orEmpty(),
-                                city = city.cityName,
-                                lat = lastLatLng?.first,
-                                lng = lastLatLng?.second
-                            )
+                            launchSosWithFreshCoords()
                         } else {
                             locationLauncher.launch(
                                 arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)

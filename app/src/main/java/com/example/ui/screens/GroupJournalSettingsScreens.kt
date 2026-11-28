@@ -71,18 +71,22 @@ import com.example.domain.model.AppLanguage
 import com.example.domain.model.Expense
 import com.example.domain.model.ExpenseCategory
 import com.example.platform.ExternalIntentHelper
+import com.example.ui.auth.GoogleSignInButton
 import com.example.ui.auth.signOut
 import com.example.ui.components.TourMateTopBar
 import com.example.ui.theme.AlertRed
 import com.example.ui.theme.SafeGreen
 import com.example.ui.viewmodel.GroupAndCommunityViewModel
 import com.example.ui.viewmodel.TourMateMainViewModel
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import kotlin.math.abs
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GroupTripScreen(
     communityVm: GroupAndCommunityViewModel,
+    isSignedIn: Boolean = false,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -137,10 +141,12 @@ fun GroupTripScreen(
                 subtitle = "Place voting, common budget & UPI settle",
                 onBack = onBack,
                 actions = {
-                    FilledTonalButton(onClick = { showCreate = true }, modifier = Modifier.testTag("create_group_trip_btn")) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("New")
+                    if (isSignedIn) {
+                        FilledTonalButton(onClick = { showCreate = true }, modifier = Modifier.testTag("create_group_trip_btn")) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("New")
+                        }
                     }
                 }
             )
@@ -150,7 +156,19 @@ fun GroupTripScreen(
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (activeTrip == null) {
+            if (!isSignedIn) {
+                item {
+                    var authErr by remember { mutableStateOf<String?>(null) }
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Google Sign-In Needed for Multi-User Sync", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Everything else in TourMate works without login! Sign in with Google only when you want to create shared Group Trips, vote with friends, and split bills across devices.")
+                            authErr?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall) }
+                            GoogleSignInButton(onAuthSuccess = { authErr = null }, onAuthError = { authErr = it })
+                        }
+                    }
+                }
+            } else if (activeTrip == null) {
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -324,12 +342,16 @@ fun SavedTripsAndJournalScreen(
             )
         }
     ) { padding ->
+        val offlineOnly = remember(savedTrips, cached) {
+            val cloudIds = savedTrips.map { it.id }.toSet()
+            cached.filter { it.id !in cloudIds }
+        }
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item { Text("Cloud & Offline Saved Trips", style = MaterialTheme.typography.titleLarge) }
-            if (savedTrips.isEmpty() && cached.isEmpty()) {
+            item { Text("Saved Trips (Device & Cloud)", style = MaterialTheme.typography.titleLarge) }
+            if (savedTrips.isEmpty() && offlineOnly.isEmpty()) {
                 item {
                     Text("No saved trips yet. Open any itinerary and tap 'Save Offline & Cloud'.", style = MaterialTheme.typography.bodyMedium)
                 }
@@ -345,6 +367,28 @@ fun SavedTripsAndJournalScreen(
                                         context,
                                         trip.title,
                                         "My TourMate AI trip to ${trip.destination}: ${trip.stopsSummary.joinToString(" -> ")}"
+                                    )
+                                }) {
+                                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Share Recap")
+                                }
+                                TextButton(onClick = { viewModel.deleteSavedTrip(trip.id) }) { Text("Delete") }
+                            }
+                        }
+                    }
+                }
+                items(offlineOnly, key = { "local_${it.id}" }) { trip ->
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("${trip.title} • ${trip.destinationLocalScript}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("${trip.durationLabel} • Est ₹${trip.totalCostInr} • Return by ${trip.mustReturnByLabel} (Offline)", style = MaterialTheme.typography.bodyMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = {
+                                    ExternalIntentHelper.shareTextRecap(
+                                        context,
+                                        trip.title,
+                                        "My TourMate AI trip to ${trip.city}: ${trip.stopsSummaryPipe.replace("|", " -> ")}"
                                     )
                                 }) {
                                     Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -428,6 +472,7 @@ fun SavedTripsAndJournalScreen(
 @Composable
 fun SettingsScreen(
     viewModel: TourMateMainViewModel,
+    isSignedIn: Boolean = false,
     onBack: () -> Unit,
     onDataDeleted: () -> Unit
 ) {
@@ -524,13 +569,31 @@ fun SettingsScreen(
                 }
             }
 
-            OutlinedButton(
-                onClick = { signOut(credentialManager, scope) },
-                modifier = Modifier.fillMaxWidth().testTag("settings_sign_out_btn")
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Sign Out of Google")
+            val currentUser = Firebase.auth.currentUser
+            if (isSignedIn && currentUser != null) {
+                Text(
+                    "Signed in as ${currentUser.displayName ?: currentUser.email ?: "Google User"}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = SafeGreen
+                )
+                OutlinedButton(
+                    onClick = { signOut(credentialManager, scope) },
+                    modifier = Modifier.fillMaxWidth().testTag("settings_sign_out_btn")
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Sign Out of Google")
+                }
+            } else {
+                var signInErr by remember { mutableStateOf<String?>(null) }
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f))) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Optional Google Account Sync", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("You are using TourMate without login. Sign in only if you want cloud trip sync, community tips, or multi-user Group Trips.")
+                        signInErr?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall) }
+                        GoogleSignInButton(onAuthSuccess = { signInErr = null }, onAuthError = { signInErr = it })
+                    }
+                }
             }
 
             Button(

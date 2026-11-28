@@ -33,8 +33,10 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Sos
@@ -72,9 +74,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -450,10 +455,20 @@ fun VoiceChatScreen(
         topBar = {
             TourMateTopBar(
                 title = "TourMate Voice",
-                subtitle = "${prefs.language.nativeName} • Voice Assistant",
+                subtitle = "${prefs.language.nativeName} • Travel Organizer & Prompt Architect",
                 onBack = {
                     viewModel.stopVoiceIo()
                     onBack()
+                },
+                actions = {
+                    if (messages.isNotEmpty()) {
+                        IconButton(
+                            onClick = { viewModel.resetVoiceConversation() },
+                            modifier = Modifier.minimumInteractiveComponentSize().testTag("voice_reset_button")
+                        ) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = "Start new trip chat")
+                        }
+                    }
                 }
             )
         }
@@ -478,6 +493,7 @@ fun VoiceChatScreen(
                 }
             }
 
+            val lastUserText = remember(messages) { messages.lastOrNull { it.isUser }?.text }
             // Messages Stream
             LazyColumn(
                 state = listState,
@@ -496,7 +512,7 @@ fun VoiceChatScreen(
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Namaste / Vanakkam!", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text(
-                                    "Ask me about a gap between meetings, a 3-day trip, bus boards, weather risks, or local food. Tap the mic below to speak in ${prefs.language.nativeName}.",
+                                    "Tell me your starting point, destination, timing, budget, group & transport in ${prefs.language.nativeName} or Tanglish. I'll ask quick follow-ups and build a zero-backtracking plan & optimized prompt!",
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                             }
@@ -504,7 +520,6 @@ fun VoiceChatScreen(
                     }
                 }
                 items(messages, key = { it.id }) { msg ->
-                    val lastUserText = remember(messages) { messages.lastOrNull { it.isUser }?.text }
                     ChatBubble(
                         msg = msg,
                         onOpenItinerary = onViewItinerary,
@@ -606,6 +621,21 @@ private fun ChatBubble(
     onOpenItinerary: () -> Unit,
     onRetry: (() -> Unit)? = null
 ) {
+    val clipboard = LocalClipboardManager.current
+    var copied by remember(msg.id) { mutableStateOf(false) }
+
+    val codeFenceMatch = remember(msg.text) {
+        Regex("```(?:markdown)?\\s*([\\s\\S]*?)```").find(msg.text)
+    }
+    val promptBlock = codeFenceMatch?.groupValues?.getOrNull(1)?.trim()
+    val leadText = remember(msg.text, codeFenceMatch) {
+        if (codeFenceMatch != null) {
+            msg.text.removeRange(codeFenceMatch.range).trim()
+        } else {
+            msg.text
+        }
+    }
+
     val align = if (msg.isUser) Alignment.End else Alignment.Start
     val bg = if (msg.isUser) MaterialTheme.colorScheme.primaryContainer
     else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
@@ -614,10 +644,49 @@ private fun ChatBubble(
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = bg,
-            modifier = Modifier.fillMaxWidth(0.9f)
+            modifier = Modifier.fillMaxWidth(0.92f)
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(msg.text, style = MaterialTheme.typography.bodyLarge)
+                if (leadText.isNotBlank()) {
+                    Text(leadText, style = MaterialTheme.typography.bodyLarge)
+                }
+                if (!promptBlock.isNullOrBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Optimized Travel Prompt",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                FilledTonalButton(
+                                    onClick = {
+                                        clipboard.setText(AnnotatedString(promptBlock))
+                                        copied = true
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy prompt", modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(if (copied) "Copied" else "Copy", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            Text(
+                                text = promptBlock,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+                            )
+                        }
+                    }
+                }
                 msg.bilingualHighlight?.let {
                     BilingualPlaceBox(bilingualText = it, label = "Local Script Reference")
                 }
