@@ -18,8 +18,9 @@ private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 
 fun configureAppCheck(context: Context, intent: Intent?) {
     try {
-        if (FirebaseApp.getApps(context).isEmpty()) {
-            FirebaseApp.initializeApp(context)
+        if (!ensureFirebaseInitialized(context)) {
+            Log.w(TAG, "FirebaseApp not configured; skipping App Check and running in offline mode.")
+            return
         }
 
         if (BuildConfig.DEBUG) {
@@ -57,13 +58,13 @@ fun configureAppCheck(context: Context, intent: Intent?) {
                     )
                     Log.d(TAG, "RecaptchaAppCheckProviderFactory installed.")
                 } else {
-                    Log.e(TAG, "recaptcha_site_key resource string is blank.")
+                    Log.w(TAG, "recaptcha_site_key resource string is blank.")
                 }
             } else {
-                Log.e(TAG, "recaptcha_site_key string resource not found in package.")
+                Log.w(TAG, "recaptcha_site_key string resource not found in package.")
             }
         }
-    } catch (e: Exception) {
-        Log.e(TAG, "Failed to initialize Firebase App Check", e)
+    } catch (t: Throwable) {
+        Log.w(TAG, "Skipping Firebase App Check in offline/fallback mode: ${t.message}", t)
     }
 }

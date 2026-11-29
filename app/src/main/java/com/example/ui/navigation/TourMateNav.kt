@@ -56,10 +56,10 @@ import com.example.ui.screens.TripPlannerFormScreen
 import com.example.ui.screens.VoiceChatScreen
 import com.example.ui.viewmodel.GroupAndCommunityViewModel
 import com.example.ui.viewmodel.TourMateMainViewModel
-import com.google.firebase.Firebase
+import com.example.core.safeCurrentUser
+import com.example.core.safeFirebaseAuth
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -90,7 +90,12 @@ private data class TopLevelTab(
 )
 
 private fun authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
-    val auth = Firebase.auth
+    val auth = safeFirebaseAuth()
+    if (auth == null) {
+        trySend(null)
+        close()
+        return@callbackFlow
+    }
     val listener = FirebaseAuth.AuthStateListener { trySend(it.currentUser) }
     auth.addAuthStateListener(listener)
     awaitClose { auth.removeAuthStateListener(listener) }
@@ -103,7 +108,7 @@ fun TourMateAppRoot(
     voiceManager: VoiceAssistantManager
 ) {
     val authFlow = remember { authStateFlow() }
-    val currentUser by authFlow.collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+    val currentUser by authFlow.collectAsStateWithLifecycle(initialValue = safeCurrentUser())
     val communityVm: GroupAndCommunityViewModel = hiltViewModel()
     val prefs by mainViewModel.localPrefs.collectAsStateWithLifecycle()
 

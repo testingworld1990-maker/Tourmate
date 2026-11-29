@@ -267,7 +267,10 @@ class TourMateAiRepository @Inject constructor(
         Firebase.ai.generativeModel(modelName = FALLBACK_MODEL)
     }
 
-    fun isCloudAiReady(): Boolean = runCatching { FirebaseApp.getInstance() }.isSuccess
+    fun isCloudAiReady(): Boolean = runCatching {
+        FirebaseApp.getInstance()
+        Firebase.ai
+    }.isSuccess
 
     fun startVoiceChatSession(
         language: AppLanguage,

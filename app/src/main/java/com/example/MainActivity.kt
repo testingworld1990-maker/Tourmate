@@ -29,8 +29,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Mandatory Firebase App Check initialization before any AI/Firestore usage
-        configureAppCheck(this, intent)
+        // Safe Firebase App Check initialization; app runs offline if google-services.json is absent
+        try {
+            configureAppCheck(this, intent)
+        } catch (_: Throwable) {
+            // Offline/local fallback mode active
+        }
 
         enableEdgeToEdge()
 

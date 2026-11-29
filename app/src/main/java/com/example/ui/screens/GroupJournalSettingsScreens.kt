@@ -77,9 +77,8 @@ import com.example.ui.components.TourMateTopBar
 import com.example.ui.theme.AlertRed
 import com.example.ui.theme.SafeGreen
 import com.example.ui.viewmodel.GroupAndCommunityViewModel
+import com.example.core.safeCurrentUser
 import com.example.ui.viewmodel.TourMateMainViewModel
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 import kotlin.math.abs
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -572,7 +571,7 @@ fun SettingsScreen(
                 }
             }
 
-            val currentUser = Firebase.auth.currentUser
+            val currentUser = safeCurrentUser()
             if (isSignedIn && currentUser != null) {
                 Text(
                     "Signed in as ${currentUser.displayName ?: currentUser.email ?: "Google User"}",

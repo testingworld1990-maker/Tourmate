@@ -1,8 +1,10 @@
 package com.example.di
 
 import android.content.Context
+import android.util.Log
 import androidx.room.Room
 import com.example.R
+import com.example.core.ensureFirebaseInitialized
 import com.example.data.local.TourMateDao
 import com.example.data.local.TourMateDatabase
 import com.example.data.remote.OpenMeteoApi
@@ -27,9 +29,19 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideFirestore(@ApplicationContext context: Context): FirebaseFirestore {
-        val databaseId = context.getString(R.string.firestore_database_id)
-        return FirebaseFirestore.getInstance(databaseId)
+    fun provideFirestore(@ApplicationContext context: Context): FirebaseFirestore? {
+        return try {
+            if (!ensureFirebaseInitialized(context)) {
+                Log.w("AppModule", "FirebaseApp not initialized; Firestore disabled (offline fallback active).")
+                null
+            } else {
+                val databaseId = context.getString(R.string.firestore_database_id)
+                FirebaseFirestore.getInstance(databaseId)
+            }
+        } catch (t: Throwable) {
+            Log.w("AppModule", "Firestore unavailable; running in offline fallback mode: ${t.message}")
+            null
+        }
     }
 
     @Provides

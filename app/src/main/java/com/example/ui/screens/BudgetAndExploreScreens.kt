@@ -108,8 +108,6 @@ import com.example.ui.theme.AlertOrange
 import com.example.ui.theme.SafeGreen
 import com.example.ui.viewmodel.GroupAndCommunityViewModel
 import com.example.ui.viewmodel.TourMateMainViewModel
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

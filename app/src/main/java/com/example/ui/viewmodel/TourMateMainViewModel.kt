@@ -51,10 +51,9 @@ import com.example.platform.TravelAssistantService
 import com.example.platform.TravelNotificationHelper
 import com.example.platform.VoiceAssistantManager
 import com.example.platform.VoiceIoState
+import com.example.core.safeCurrentUser
 import com.example.widget.TourMateWidgetReceiver
-import com.google.firebase.Firebase
 import com.google.firebase.ai.Chat
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestoreException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -222,7 +221,7 @@ class TourMateMainViewModel @Inject constructor(
             val lang = localPrefs.value.language
             voiceManager.initializeTts(lang)
             if (uid.isBlank()) return@launch
-            val fbUser = Firebase.auth.currentUser
+            val fbUser = safeCurrentUser()
             if (fbUser != null && userProfile.value == null) {
                 val seededProfile = UserProfile(
                     userId = uid,
@@ -336,7 +335,7 @@ class TourMateMainViewModel @Inject constructor(
             if (uid.isNotBlank()) {
                 val profile = UserProfile(
                     userId = uid,
-                    displayName = displayName.ifBlank { Firebase.auth.currentUser?.displayName ?: "Traveler" },
+                    displayName = displayName.ifBlank { safeCurrentUser()?.displayName ?: "Traveler" },
                     preferredLanguage = localPrefs.value.language,
                     budgetTier = budgetTier,
                     hometown = hometown,
@@ -484,7 +483,7 @@ class TourMateMainViewModel @Inject constructor(
         val plan = _currentItinerary.value ?: return
         viewModelScope.launch {
             offlineRepo.cacheItineraryOffline(plan)
-            if (activeUid.value.isBlank() || Firebase.auth.currentUser == null) {
+            if (activeUid.value.isBlank() || safeCurrentUser() == null) {
                 _feedbackBanner.value = "Trip saved offline on device! (Optional: sign in in Settings to sync to cloud.)"
                 return@launch
             }
@@ -501,7 +500,7 @@ class TourMateMainViewModel @Inject constructor(
     fun deleteSavedTrip(tripId: String) {
         viewModelScope.launch {
             offlineRepo.deleteCachedItinerary(tripId)
-            if (activeUid.value.isNotBlank() && Firebase.auth.currentUser != null) {
+            if (activeUid.value.isNotBlank() && safeCurrentUser() != null) {
                 firestoreRepo.deleteSavedTrip(tripId)
             }
         }
@@ -1012,7 +1011,7 @@ class TourMateMainViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             prefsStore.updateAccessibility(seniorFriendly, largeText, wheelchairOnly, lowBandwidth, voiceAutoSpeak)
-            if (activeUid.value.isNotBlank() && Firebase.auth.currentUser != null) {
+            if (activeUid.value.isNotBlank() && safeCurrentUser() != null) {
                 userProfile.value?.let { current ->
                     firestoreRepo.upsertUserProfile(
                         current.copy(
@@ -1030,7 +1029,7 @@ class TourMateMainViewModel @Inject constructor(
 
     fun deleteAllMyData(onComplete: () -> Unit) {
         viewModelScope.launch {
-            if (activeUid.value.isNotBlank() && Firebase.auth.currentUser != null) {
+            if (activeUid.value.isNotBlank() && safeCurrentUser() != null) {
                 firestoreRepo.deleteAllUserCloudData()
             }
             offlineRepo.clearAllUserLocalData()
