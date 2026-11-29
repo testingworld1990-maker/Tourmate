@@ -5,10 +5,7 @@ import androidx.room.Room
 import com.example.R
 import com.example.data.local.TourMateDao
 import com.example.data.local.TourMateDatabase
-import com.example.data.remote.GooglePlacesApi
-import com.example.data.remote.GoogleRoutesApi
 import com.example.data.remote.OpenMeteoApi
-import com.example.data.remote.YouTubeDataApi
 import com.google.firebase.firestore.FirebaseFirestore
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
@@ -76,34 +73,4 @@ object AppModule {
             .addConverterFactory(MoshiConverterFactory.create(moshi))
             .build()
             .create(OpenMeteoApi::class.java)
-
-    @Provides
-    @Singleton
-    fun provideYouTubeApi(client: OkHttpClient, moshi: Moshi): YouTubeDataApi =
-        Retrofit.Builder()
-            .baseUrl("https://www.googleapis.com/")
-            .client(client)
-            .addConverterFactory(MoshiConverterFactory.create(moshi))
-            .build()
-            .create(YouTubeDataApi::class.java)
-
-    @Provides
-    @Singleton
-    fun provideGooglePlacesApi(client: OkHttpClient, moshi: Moshi): GooglePlacesApi =
-        Retrofit.Builder()
-            .baseUrl("https://places.googleapis.com/")
-            .client(client)
-            .addConverterFactory(MoshiConverterFactory.create(moshi))
-            .build()
-            .create(GooglePlacesApi::class.java)
-
-    @Provides
-    @Singleton
-    fun provideGoogleRoutesApi(client: OkHttpClient, moshi: Moshi): GoogleRoutesApi =
-        Retrofit.Builder()
-            .baseUrl("https://routes.googleapis.com/")
-            .client(client)
-            .addConverterFactory(MoshiConverterFactory.create(moshi))
-            .build()
-            .create(GoogleRoutesApi::class.java)
 }

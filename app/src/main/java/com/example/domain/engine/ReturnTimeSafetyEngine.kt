@@ -162,4 +162,114 @@ class ReturnTimeSafetyEngine @Inject constructor(
             warnings = listOf("Re-planned for: ${trigger.promptLabel}") + itinerary.warnings.take(2)
         )
     }
+
+    /**
+     * Simulates an incoming transit delay (e.g., +30m to +120m) while keeping
+     * [Itinerary.mustReturnByMinute] and [Itinerary.returnBufferMinutes] strictly fixed.
+     * Automatically trims low-priority stops until every remaining stop finishes
+     * safely before the return cutoff.
+     */
+    fun simulateTransitDelay(
+        baseItinerary: Itinerary,
+        delayMinutes: Int,
+        candidatePool: List<Stop> = emptyList()
+    ): com.example.domain.model.DelaySimulationResult {
+        val safeDelay = delayMinutes.coerceAtLeast(0)
+        val preservedLeaveBy = baseItinerary.mustReturnByMinute - baseItinerary.returnBufferMinutes
+        if (safeDelay == 0) {
+            return com.example.domain.model.DelaySimulationResult(
+                itinerary = baseItinerary,
+                delayMinutes = 0,
+                trimmedStopNames = emptyList(),
+                preservedLeaveByMinute = preservedLeaveBy
+            )
+        }
+
+        val currentDay = baseItinerary.days.firstOrNull()
+            ?: return com.example.domain.model.DelaySimulationResult(
+                itinerary = baseItinerary,
+                delayMinutes = safeDelay,
+                trimmedStopNames = emptyList(),
+                preservedLeaveByMinute = preservedLeaveBy
+            )
+
+        val workingStops = currentDay.stops.toMutableList()
+        if (workingStops.isEmpty()) {
+            return com.example.domain.model.DelaySimulationResult(
+                itinerary = baseItinerary,
+                delayMinutes = safeDelay,
+                trimmedStopNames = emptyList(),
+                preservedLeaveByMinute = preservedLeaveBy
+            )
+        }
+
+        val baseStartMinute = (workingStops.first().startMinuteOfDay - workingStops.first().travelMinutesFromPrev)
+            .coerceAtLeast(6 * 60)
+        val delayedStartMinute = baseStartMinute + safeDelay
+        val safeDeadline = baseItinerary.mustReturnByMinute - baseItinerary.returnBufferMinutes.coerceAtLeast(15)
+
+        fun reschedule(stops: List<Stop>): List<Stop> {
+            var cursor = delayedStartMinute
+            return stops.map { stop ->
+                val arrival = cursor + stop.travelMinutesFromPrev
+                cursor = arrival + stop.durationMinutes
+                stop.copy(startMinuteOfDay = arrival)
+            }
+        }
+
+        fun fitsCutoff(stops: List<Stop>): Boolean {
+            if (stops.isEmpty()) return true
+            val scheduled = reschedule(stops)
+            val last = scheduled.last()
+            return (last.endMinuteOfDay + last.returnMinutesToHub) <= safeDeadline
+        }
+
+        val trimmedNames = mutableListOf<String>()
+        while (workingStops.isNotEmpty() && !fitsCutoff(workingStops)) {
+            // Drop the lowest-priority stop (prefer trimming stops with lower offbeat value / higher time footprint; keep first iconic anchor when possible)
+            val victimIndex = if (workingStops.size == 1) {
+                0
+            } else {
+                workingStops.indices.minByOrNull { idx ->
+                    val s = workingStops[idx]
+                    val anchorBonus = if (idx == 0) 45 else 0
+                    val freeBonus = if (s.entryFeeInr == 0) 15 else 0
+                    anchorBonus + freeBonus + s.safetyScore / 2 - (s.durationMinutes / 3)
+                } ?: (workingStops.lastIndex)
+            }
+            val removed = workingStops.removeAt(victimIndex)
+            trimmedNames += removed.name.userScript
+        }
+
+        val finalStops = reschedule(workingStops)
+        val leaveByLabel = scriptEngine.formatMinutesOfDay(preservedLeaveBy)
+        val delayWarning = when {
+            finalStops.isEmpty() ->
+                "Transit Delay (+${safeDelay}m): Window too tight — trimmed all sightseeing (${trimmedNames.joinToString(", ")}) to guarantee your $leaveByLabel return cutoff."
+            trimmedNames.isNotEmpty() ->
+                "Transit Delay (+${safeDelay}m): Auto-trimmed ${trimmedNames.joinToString(", ")} to protect your $leaveByLabel return cutoff."
+            else ->
+                "Transit Delay (+${safeDelay}m): Tighter schedule absorbed — all stops still clear $leaveByLabel return cutoff."
+        }
+
+        val newTickets = finalStops.sumOf { it.entryFeeInr }
+        val newFood = finalStops.sumOf { it.estimatedCostInr }
+        val updatedDay = currentDay.copy(stops = finalStops)
+
+        val updatedItinerary = baseItinerary.copy(
+            days = listOf(updatedDay) + baseItinerary.days.drop(1),
+            budgetBreakdown = baseItinerary.budgetBreakdown.copy(
+                ticketsInr = newTickets,
+                foodInr = if (finalStops.isEmpty()) 0 else newFood.coerceAtLeast(150)
+            ),
+            warnings = listOf(delayWarning) + baseItinerary.warnings.filterNot { it.startsWith("Transit Delay") }.take(2)
+        )
+
+        return com.example.domain.model.DelaySimulationResult(
+            itinerary = updatedItinerary,
+            delayMinutes = safeDelay,
+            trimmedStopNames = trimmedNames,
+            preservedLeaveByMinute = preservedLeaveBy
+        )
+    }
 }

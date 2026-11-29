@@ -24,19 +24,26 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.Accessible
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Backpack
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.DirectionsBus
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Timeline
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -84,12 +91,6 @@ import com.example.ui.components.TourMateTopBar
 import com.example.ui.theme.AlertOrange
 import com.example.ui.theme.SafeGreen
 import com.example.ui.viewmodel.TourMateMainViewModel
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.MarkerState
-import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.delay
 import java.util.Calendar
 import kotlin.math.roundToInt
@@ -299,11 +300,19 @@ fun ItineraryScreen(
     val context = LocalContext.current
     val itinerary by viewModel.currentItinerary.collectAsStateWithLifecycle()
     val prefs by viewModel.localPrefs.collectAsStateWithLifecycle()
-    var showMap by remember { mutableStateOf(false) }
+    val selectedTier by viewModel.selectedWhatIfTier.collectAsStateWithLifecycle()
+    val simulatedDelay by viewModel.simulatedDelayMinutes.collectAsStateWithLifecycle()
+    val trimmedStopNames by viewModel.trimmedStopNames.collectAsStateWithLifecycle()
+    val packingItems by viewModel.packingItems.collectAsStateWithLifecycle()
+    val phrases by viewModel.phrases.collectAsStateWithLifecycle()
+
+    // 0 = Timeline, 1 = Map Route, 2 = Trip Essentials
+    var activeTabIndex by remember { mutableIntStateOf(0) }
     var selectedDayIndex by remember { mutableIntStateOf(0) }
     var driverCardStop by remember { mutableStateOf<Stop?>(null) }
 
     val activePlan: Itinerary? = itinerary
+    val city = viewModel.getSelectedCity()
 
     if (driverCardStop != null && activePlan != null) {
         ShowToDriverDialog(
@@ -390,96 +399,287 @@ fun ItineraryScreen(
                 }
             }
 
-            // Timeline / Map Switch + Day Tabs + Quick Actions
+            // 3-Tab Segmented Switch: Timeline | Map Route | Trip Essentials
             item {
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     SegmentedButton(
-                        selected = !showMap,
-                        onClick = { showMap = false },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2),
-                        icon = { Icon(Icons.Rounded.Timeline, contentDescription = null) }
-                    ) { Text("Timeline") }
+                        selected = activeTabIndex == 0,
+                        onClick = { activeTabIndex = 0 },
+                        shape = SegmentedButtonDefaults.itemShape(0, 3),
+                        icon = { Icon(Icons.Rounded.Timeline, contentDescription = null) },
+                        modifier = Modifier.testTag("tab_timeline")
+                    ) { Text("Timeline", maxLines = 1) }
                     SegmentedButton(
-                        selected = showMap,
-                        onClick = { showMap = true },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2),
-                        icon = { Icon(Icons.Rounded.Map, contentDescription = null) }
-                    ) { Text("Map Route") }
+                        selected = activeTabIndex == 1,
+                        onClick = { activeTabIndex = 1 },
+                        shape = SegmentedButtonDefaults.itemShape(1, 3),
+                        icon = { Icon(Icons.Rounded.Map, contentDescription = null) },
+                        modifier = Modifier.testTag("tab_map")
+                    ) { Text("Map", maxLines = 1) }
+                    SegmentedButton(
+                        selected = activeTabIndex == 2,
+                        onClick = { activeTabIndex = 2 },
+                        shape = SegmentedButtonDefaults.itemShape(2, 3),
+                        icon = { Icon(Icons.Rounded.Backpack, contentDescription = null) },
+                        modifier = Modifier.testTag("tab_essentials")
+                    ) { Text("Essentials", maxLines = 1) }
+                }
+            }
+
+            if (activeTabIndex == 2) {
+                // TRIP ESSENTIALS TAB: Tailored Packing Checklist + Offline Survival Card
+                item {
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f))
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Backpack, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Spacer(Modifier.width(8.dp))
+                                Column {
+                                    Text("Smart Packing Checklist", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text("${activePlan.destination} • ${activePlan.durationLabel} • ${selectedTier.label} Mode", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            packingItems.forEach { item ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { viewModel.togglePackingItem(item.id, !item.checked) }
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = item.checked,
+                                        onCheckedChange = { viewModel.togglePackingItem(item.id, it) }
+                                    )
+                                    Column(Modifier.weight(1f)) {
+                                        Text(item.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(item.reason, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
-                if (activePlan.days.size > 1) {
-                    Spacer(Modifier.height(10.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(activePlan.days.indices.toList()) { idx ->
-                            FilterChip(
-                                selected = selectedDayIndex == idx,
-                                onClick = { selectedDayIndex = idx },
-                                label = { Text(activePlan.days[idx].label) }
+                // Offline Local Survival Card
+                item {
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Shield, contentDescription = null, tint = SafeGreen)
+                                Spacer(Modifier.width(8.dp))
+                                Column {
+                                    Text("Offline Local Survival Card", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text("Emergency numbers, local phrases & 1-tap geo: map links", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+
+                            Text("Emergency Helplines (Tap to Dial)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("112" to "SOS 112", "181" to "Women 181", "108" to "Ambulance 108", "139" to "Rail 139").forEach { (num, lbl) ->
+                                    AssistChip(
+                                        onClick = { ExternalIntentHelper.dialEmergencyNumber(context, num) },
+                                        leadingIcon = { Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                        label = { Text(lbl) }
+                                    )
+                                }
+                            }
+                            city.emergencyStations.take(2).forEach { st ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("${st.name} (${st.area}, ${st.distanceKm} km)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                    OutlinedButton(onClick = { ExternalIntentHelper.dialEmergencyNumber(context, st.phone) }) {
+                                        Text(st.phone)
+                                    }
+                                }
+                            }
+
+                            Text("1-Tap Geo / Google Maps Deep Links", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            val geoTargets = remember(activePlan, city) { viewModel.getSurvivalGeoTargets() }
+                            geoTargets.forEach { target ->
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { ExternalIntentHelper.openGeoLocation(context, target.latitude, target.longitude, target.label) }
+                                        .testTag("geo_link_${target.label.hashCode()}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(8.dp))
+                                            Column {
+                                                Text(target.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                                Text(target.areaHint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                        Text("Open Map", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+
+                            Text("Essential Local Phrases", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            phrases.take(4).forEach { p ->
+                                Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.Rounded.Translate, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(p.english, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                                        }
+                                        Text("தமிழ்: ${p.tamil} (${p.tamilTranslit})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                        Text("हिन्दी: ${p.hindi} (${p.hindiTranslit})", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Interactive What-If Tier Switcher + Transit Delay Guard + Replan Chips
+                item {
+                    // What-If Budget Tier Quick Switcher
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("What-If Tier: ${selectedTier.label}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                Text("Total ₹${activePlan.budgetBreakdown.totalInr}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                com.example.domain.model.WhatIfBudgetTier.entries.forEach { tier ->
+                                    FilterChip(
+                                        selected = selectedTier == tier,
+                                        onClick = { viewModel.selectWhatIfTier(tier) },
+                                        label = { Text(tier.label) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    // Transit Delay Simulator / Return-Time Guard Adjuster
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (simulatedDelay > 0) AlertOrange.copy(alpha = 0.14f)
+                            else SafeGreen.copy(alpha = 0.10f)
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                "Transit Delay Simulator (Protects ${viewModel.formatTime(activePlan.mustReturnByMinute)} Cutoff)",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf(0, 30, 60, 90, 120).forEach { mins ->
+                                    FilterChip(
+                                        selected = simulatedDelay == mins,
+                                        onClick = { viewModel.simulateTransitDelay(mins) },
+                                        label = { Text(if (mins == 0) "On Time" else "+${mins}m") },
+                                        modifier = Modifier.testTag("delay_chip_$mins")
+                                    )
+                                }
+                            }
+                            if (simulatedDelay > 0) {
+                                Text(
+                                    if (trimmedStopNames.isNotEmpty())
+                                        "Auto-trimmed ${trimmedStopNames.joinToString(", ")} so you still reach ${activePlan.returnHub.userScript} on time."
+                                    else
+                                        "+${simulatedDelay}m delay absorbed cleanly without missing your return cutoff.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (trimmedStopNames.isNotEmpty()) AlertOrange else SafeGreen,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+
+                    if (activePlan.days.size > 1) {
+                        Spacer(Modifier.height(10.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(activePlan.days.indices.toList()) { idx ->
+                                FilterChip(
+                                    selected = selectedDayIndex == idx,
+                                    onClick = { selectedDayIndex = idx },
+                                    label = { Text(activePlan.days[idx].label) }
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ReplanTrigger.entries.forEach { trigger ->
+                            AssistChip(
+                                onClick = { viewModel.replanCurrent(trigger) },
+                                label = { Text(trigger.promptLabel, style = MaterialTheme.typography.labelSmall) }
                             )
                         }
                     }
                 }
 
-                Spacer(Modifier.height(8.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ReplanTrigger.entries.forEach { trigger ->
-                        AssistChip(
-                            onClick = { viewModel.replanCurrent(trigger) },
-                            label = { Text(trigger.promptLabel, style = MaterialTheme.typography.labelSmall) }
-                        )
-                    }
-                }
-            }
-
-            if (showMap) {
-                item {
-                    val stops = currentDay.stops
-                    val firstLatLng = stops.firstOrNull()?.let { LatLng(it.latitude, it.longitude) } ?: LatLng(11.0168, 76.9558)
-                    if (viewModel.isMapsKeySet() && !prefs.lowBandwidthMode) {
-                        val cameraState = rememberCameraPositionState {
-                            position = CameraPosition.fromLatLngZoom(firstLatLng, 12f)
-                        }
-                        Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().height(320.dp)) {
-                            GoogleMap(
-                                modifier = Modifier.fillMaxSize(),
-                                cameraPositionState = cameraState
-                            ) {
-                                stops.forEach { stop ->
-                                    Marker(
-                                        state = remember(stop.id) { MarkerState(position = LatLng(stop.latitude, stop.longitude)) },
-                                        title = "${stop.name.userScript} (${stop.name.localScript})",
-                                        snippet = "Entry ₹${stop.entryFeeInr} • ${viewModel.formatTime(stop.startMinuteOfDay)}"
-                                    )
-                                }
-                            }
-                        }
-                    } else {
+                if (activeTabIndex == 1) {
+                    item {
+                        val stops = currentDay.stops
                         Card(
                             shape = RoundedCornerShape(20.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                         ) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Route Coordinates & Offline Map Summary", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("Route Coordinates & Key-Free Map Links", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text(
-                                    "Add MAPS_API_KEY in AI Studio Secrets (or disable Low-Bandwidth mode in Settings) to render interactive Google Maps tiles. Stop GPS pins remain ready below:",
+                                    "Works 100% offline with zero API keys. Tap any stop below to launch turn-by-turn navigation in Maps:",
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                                 stops.forEachIndexed { i, stop ->
-                                    Text("${i + 1}. ${stop.name.userScript} — (${stop.latitude}, ${stop.longitude}) • ${stop.travelMinutesFromPrev}m travel", style = MaterialTheme.typography.labelLarge)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { ExternalIntentHelper.openGeoLocation(context, stop.latitude, stop.longitude, stop.name.userScript) }
+                                            .minimumInteractiveComponentSize()
+                                            .padding(vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("${i + 1}. ${stop.name.userScript} (${stop.travelMinutesFromPrev}m travel)", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                                        Text("Open Maps", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            items(currentDay.stops, key = { "${currentDay.dayNumber}_${it.id}" }) { stop ->
-                StopTimelineCard(
-                    stop = stop,
-                    timeLabel = "${viewModel.formatTime(stop.startMinuteOfDay)} – ${viewModel.formatTime(stop.endMinuteOfDay)}",
-                    onShowDriver = { driverCardStop = stop },
-                    onOpenDetails = { onOpenPlaceDetail(stop.cityId, stop.id) }
-                )
+                items(currentDay.stops, key = { "${currentDay.dayNumber}_${it.id}" }) { stop ->
+                    StopTimelineCard(
+                        stop = stop,
+                        timeLabel = "${viewModel.formatTime(stop.startMinuteOfDay)} – ${viewModel.formatTime(stop.endMinuteOfDay)}",
+                        onShowDriver = { driverCardStop = stop },
+                        onOpenDetails = { onOpenPlaceDetail(stop.cityId, stop.id) }
+                    )
+                }
             }
 
             // Action Buttons Footer
@@ -490,7 +690,7 @@ fun ItineraryScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            "Estimated Total: ₹${activePlan.budgetBreakdown.totalInr}",
+                            "Estimated Total (${selectedTier.label}): ₹${activePlan.budgetBreakdown.totalInr}",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -499,6 +699,17 @@ fun ItineraryScreen(
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
+                                onClick = {
+                                    val summary = viewModel.buildWhatsAppTripCard()
+                                    ExternalIntentHelper.shareTripCardToWhatsApp(context, summary)
+                                },
+                                modifier = Modifier.testTag("share_trip_card_btn")
+                            ) {
+                                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Share Trip Card")
+                            }
+                            FilledTonalButton(
                                 onClick = { viewModel.saveCurrentItinerary() },
                                 modifier = Modifier.testTag("save_trip_button")
                             ) {
@@ -517,7 +728,7 @@ fun ItineraryScreen(
                                 Text("Add to Calendar")
                             }
                             OutlinedButton(onClick = onOpenBudgetCompare) {
-                                Text("Compare Budget & Stays")
+                                Text("Fares, Rooms & Split")
                             }
                         }
                     }

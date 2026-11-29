@@ -398,6 +398,7 @@ private fun TourMateShell(
 
                     composable<GroupTripRoute> {
                         GroupTripScreen(
+                            mainViewModel = mainViewModel,
                             communityVm = communityVm,
                             isSignedIn = isSignedIn,
                             onBack = { navController.popBackStack() }

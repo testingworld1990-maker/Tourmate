@@ -119,4 +119,13 @@ class TourMateItineraryUseCase @Inject constructor(
         val city = seedCatalog.getCity(itinerary.destination, userLanguage)
         return returnTimeSafetyEngine.replanForTrigger(itinerary, trigger, city.stops)
     }
+
+    fun simulateTransitDelay(
+        baseItinerary: Itinerary,
+        delayMinutes: Int,
+        userLanguage: AppLanguage
+    ): com.example.domain.model.DelaySimulationResult {
+        val city = seedCatalog.getCity(baseItinerary.destination, userLanguage)
+        return returnTimeSafetyEngine.simulateTransitDelay(baseItinerary, delayMinutes, city.stops)
+    }
 }

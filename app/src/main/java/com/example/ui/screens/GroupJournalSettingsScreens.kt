@@ -85,6 +85,7 @@ import kotlin.math.abs
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GroupTripScreen(
+    mainViewModel: TourMateMainViewModel,
     communityVm: GroupAndCommunityViewModel,
     isSignedIn: Boolean = false,
     onBack: () -> Unit
@@ -158,11 +159,14 @@ fun GroupTripScreen(
         ) {
             if (!isSignedIn) {
                 item {
+                    OfflineExpenseSplitterCard(viewModel = mainViewModel)
+                }
+                item {
                     var authErr by remember { mutableStateOf<String?>(null) }
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Google Sign-In Needed for Multi-User Sync", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text("Everything else in TourMate works without login! Sign in with Google only when you want to create shared Group Trips, vote with friends, and split bills across devices.")
+                            Text("Optional Google Sign-In for Cloud Sync", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Offline expense splitting works above with zero login! Sign in with Google only when you want to sync Group Trips, vote with friends, and split bills across devices.")
                             authErr?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall) }
                             GoogleSignInButton(onAuthSuccess = { authErr = null }, onAuthError = { authErr = it })
                         }
@@ -561,11 +565,10 @@ fun SettingsScreen(
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Connected Live Services", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("• Voice & Trip AI Assistant: Active via App Check", color = SafeGreen)
+                    Text("Connected Live Services (100% Key-Free)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("• Voice & Trip AI Assistant: Active (App Check + Offline Fallback)", color = SafeGreen)
                     Text("• Open-Meteo Live Weather: Active (Keyless)", color = SafeGreen)
-                    Text("• Google Maps / Places / Routes Key: ${if (viewModel.isMapsKeySet()) "Configured" else "Using Seeded Fallback (set MAPS_API_KEY in Secrets)"}")
-                    Text("• YouTube Data API Key: ${if (viewModel.isYoutubeKeySet()) "Configured" else "Using Seeded Fallback (set YOUTUBE_API_KEY in Secrets)"}")
+                    Text("• Routes, Places & Food Guides: Built-in Seeded Fallback + geo: Maps Deep Links", color = SafeGreen)
                 }
             }
 

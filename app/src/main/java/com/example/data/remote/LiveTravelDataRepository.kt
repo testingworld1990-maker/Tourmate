@@ -1,11 +1,9 @@
 package com.example.data.remote
 
 import android.util.Log
-import com.example.BuildConfig
 import com.example.data.seed.SeedCityCatalog
 import com.example.domain.model.AlertSeverity
 import com.example.domain.model.AppLanguage
-import com.example.domain.model.BilingualText
 import com.example.domain.model.FoodSpot
 import com.example.domain.model.LiveAlert
 import com.example.domain.model.WeatherHour
@@ -18,24 +16,8 @@ private const val TAG = "LiveTravelRepo"
 @Singleton
 class LiveTravelDataRepository @Inject constructor(
     private val openMeteoApi: OpenMeteoApi,
-    private val youTubeDataApi: YouTubeDataApi,
-    private val googlePlacesApi: GooglePlacesApi,
-    private val googleRoutesApi: GoogleRoutesApi,
     private val seedCatalog: SeedCityCatalog
 ) {
-    private fun hasValidMapsKey(): Boolean {
-        val key = BuildConfig.MAPS_API_KEY
-        return key.isNotBlank() && !key.startsWith("YOUR_")
-    }
-
-    private fun hasValidYoutubeKey(): Boolean {
-        val key = BuildConfig.YOUTUBE_API_KEY
-        return key.isNotBlank() && !key.startsWith("YOUR_")
-    }
-
-    fun isMapsKeyConfigured(): Boolean = hasValidMapsKey()
-    fun isYoutubeKeyConfigured(): Boolean = hasValidYoutubeKey()
-
     suspend fun <T> withRetry(times: Int = 2, block: suspend () -> T): T {
         var lastError: Exception? = null
         var waitMs = 400L
@@ -105,65 +87,7 @@ class LiveTravelDataRepository @Inject constructor(
     }
 
     suspend fun fetchFoodSpots(cityName: String, userLang: AppLanguage): List<FoodSpot> {
-        val city = seedCatalog.getCity(cityName, userLang)
-        val seeded = city.foodSpots.toMutableList()
-
-        if (hasValidMapsKey()) {
-            runCatching {
-                val placesResp = withRetry {
-                    googlePlacesApi.searchText(
-                        apiKey = BuildConfig.MAPS_API_KEY,
-                        body = PlacesTextSearchRequest("famous local vegetarian and traditional food in ${city.cityName}")
-                    )
-                }
-                placesResp.places.take(3).forEachIndexed { i, place ->
-                    val title = place.displayName?.text ?: return@forEachIndexed
-                    if (seeded.none { it.name.userScript.equals(title, ignoreCase = true) }) {
-                        seeded.add(
-                            FoodSpot(
-                                id = "places_${city.cityId}_$i",
-                                cityId = city.cityId,
-                                name = BilingualText(title, title, title),
-                                specialtyDish = place.formattedAddress ?: "Local Specialty Restaurant",
-                                priceRangeInr = "₹150 – ₹350",
-                                rating = place.rating ?: 4.3,
-                                reviewCount = place.userRatingCount ?: 250,
-                                hygieneNote = "Verified via Google Places",
-                                localBadge = "Live Places Rating",
-                                youtubeVideoId = "",
-                                youtubeTitleOriginal = "$title food review ${city.cityName}",
-                                youtubeChannel = "Local Reviews",
-                                translatedSummaryFallback = "Rated ${place.rating ?: 4.3}★ from ${place.userRatingCount ?: 250} reviews on Google Places."
-                            )
-                        )
-                    }
-                }
-            }.onFailure { Log.w(TAG, "Places API fallback: ${it.message}") }
-        }
-
-        if (hasValidYoutubeKey() && seeded.isNotEmpty()) {
-            runCatching {
-                val ytResp = withRetry {
-                    youTubeDataApi.searchFoodVideos(
-                        query = "${city.cityName} street food review Tamil",
-                        apiKey = BuildConfig.YOUTUBE_API_KEY
-                    )
-                }
-                val topYt = ytResp.items.firstOrNull()
-                val vidId = topYt?.id?.videoId
-                val title = topYt?.snippet?.title
-                if (!vidId.isNullOrBlank() && !title.isNullOrBlank()) {
-                    val first = seeded.first()
-                    seeded[0] = first.copy(
-                        youtubeVideoId = vidId,
-                        youtubeTitleOriginal = title,
-                        youtubeChannel = topYt.snippet.channelTitle ?: first.youtubeChannel
-                    )
-                }
-            }.onFailure { Log.w(TAG, "YouTube API fallback: ${it.message}") }
-        }
-
-        return seeded
+        return seedCatalog.getCity(cityName, userLang).foodSpots
     }
 
     suspend fun estimateTravelMinutes(
@@ -172,19 +96,5 @@ class LiveTravelDataRepository @Inject constructor(
         destLat: Double,
         destLng: Double,
         fallbackMinutes: Int
-    ): Int {
-        if (!hasValidMapsKey()) return fallbackMinutes
-        return runCatching {
-            val resp = googleRoutesApi.computeRoutes(
-                apiKey = BuildConfig.MAPS_API_KEY,
-                body = RoutesComputeRequest(
-                    origin = RouteWaypointDto(RouteLatLngWrapperDto(RouteLatLngDto(originLat, originLng))),
-                    destination = RouteWaypointDto(RouteLatLngWrapperDto(RouteLatLngDto(destLat, destLng)))
-                )
-            )
-            val secStr = resp.routes.firstOrNull()?.duration?.removeSuffix("s")
-            val seconds = secStr?.toIntOrNull() ?: return@runCatching fallbackMinutes
-            (seconds / 60).coerceAtLeast(5)
-        }.getOrElse { fallbackMinutes }
-    }
+    ): Int = fallbackMinutes
 }

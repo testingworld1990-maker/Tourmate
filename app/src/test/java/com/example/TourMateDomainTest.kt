@@ -174,4 +174,123 @@ class TourMateDomainTest {
         assertEquals("18:00", spec.endTime)
         assertTrue(pretty.contains("\"origin\": \"Madurai\""))
     }
+
+    @Test
+    fun budgetOptimizer_clearFareTableAndRoomRents_coverBusCabAndStayTiers() {
+        val fares = budgetEngine.buildClearFareTable(distanceKm = 180, groupSize = 2, destination = "Vadalur")
+        assertEquals(4, fares.size)
+        assertTrue(fares.any { it.modeName.contains("Bus", ignoreCase = true) && it.isBestBudget })
+        assertTrue(fares.any { it.modeName.contains("Cab", ignoreCase = true) })
+        assertTrue(fares.all { it.whyPicked.summary.isNotBlank() && it.whyPicked.costVsTimeTradeOff.isNotBlank() && it.whyPicked.nightSafetyScore > 0 })
+
+        val city = seedCatalog.getCity("madurai")
+        val rooms = budgetEngine.buildRoomRentTiers(city.stays, city.cityName)
+        assertEquals(4, rooms.size)
+        assertTrue(rooms.any { it.tierName.contains("Dormitory", ignoreCase = true) && it.rentPerNightInr > 0 })
+        assertTrue(rooms.any { it.isBestValue && it.savingsVsCenterInr > 0 })
+        assertTrue(rooms.all { it.whyPicked.summary.isNotBlank() && it.whyPicked.nightSafetyScore > 0 })
+    }
+
+    @Test
+    fun whatIfBudgetTier_swapsRecommendedTransportAndStayInRealTime() {
+        val city = seedCatalog.getCity("coimbatore")
+        val backpackerFares = budgetEngine.buildTieredFareTable(
+            tier = com.example.domain.model.WhatIfBudgetTier.BACKPACKER,
+            distanceKm = 180,
+            groupSize = 2,
+            destination = city.cityName
+        )
+        val comfortFares = budgetEngine.buildTieredFareTable(
+            tier = com.example.domain.model.WhatIfBudgetTier.COMFORT,
+            distanceKm = 180,
+            groupSize = 2,
+            destination = city.cityName
+        )
+        assertTrue(backpackerFares.first { it.isRecommendedForTier }.modeName.contains("Bus", ignoreCase = true))
+        assertTrue(comfortFares.first { it.isRecommendedForTier }.modeName.contains("Cab", ignoreCase = true))
+
+        val backpackerRooms = budgetEngine.buildTieredRoomRents(
+            tier = com.example.domain.model.WhatIfBudgetTier.BACKPACKER,
+            stays = city.stays,
+            cityName = city.cityName
+        )
+        val comfortRooms = budgetEngine.buildTieredRoomRents(
+            tier = com.example.domain.model.WhatIfBudgetTier.COMFORT,
+            stays = city.stays,
+            cityName = city.cityName
+        )
+        assertTrue(backpackerRooms.any { it.isRecommendedForTier && it.tierName.contains("Dormitory", ignoreCase = true) })
+        assertTrue(comfortRooms.first { it.isRecommendedForTier }.rentPerNightInr >= 2000)
+    }
+
+    @Test
+    fun pairwiseSettlements_computesWhoOwesWhomAccurately() {
+        val expenses = listOf(
+            Expense(id = "e1", paidByName = "Arun", title = "Cab", category = ExpenseCategory.TRANSPORT, amountInr = 900),
+            Expense(id = "e2", paidByName = "Priya", title = "Lunch", category = ExpenseCategory.FOOD, amountInr = 300)
+        )
+        val transfers = budgetEngine.calculatePairwiseSettlements(expenses, listOf("Arun", "Priya", "Karthik"))
+        assertEquals(2, transfers.size)
+        assertEquals(500, transfers.sumOf { it.amountInr })
+        assertTrue(transfers.any { it.fromName == "Priya" && it.toName == "Arun" && it.amountInr == 100 })
+        assertTrue(transfers.any { it.fromName == "Karthik" && it.toName == "Arun" && it.amountInr == 400 })
+    }
+
+    @Test
+    fun delaySimulator_trimsLowPriorityStopsAndProtectsFixedCutoff() {
+        val city = seedCatalog.getCity("coimbatore", AppLanguage.ENGLISH)
+        val mustReturnBy = 20 * 60 // 8:00 PM
+        val buffer = 45
+        val fit = safetyEngine.fitStopsIntoWindow(
+            candidates = city.stops,
+            windowStartMinute = 14 * 60,
+            mustReturnByMinute = mustReturnBy,
+            safetyBufferMinutes = buffer,
+            maxBudgetInr = 3000
+        )
+        val base = Itinerary(
+            id = "test_delay",
+            title = "Coimbatore • Gap Plan",
+            origin = "Current Location",
+            destination = "Coimbatore",
+            destinationLocalScript = "கோயம்புத்தூர்",
+            mode = TripMode.FREE_TIME,
+            durationLabel = "6 hours",
+            mustReturnByMinute = mustReturnBy,
+            returnBufferMinutes = buffer,
+            returnHub = BilingualText("Gandhipuram", "காந்திபுரம்", "Gandhipuram"),
+            safetyScore = 90,
+            days = listOf(DayPlan(1, "Free Time Window", fit.scheduledStops)),
+            budgetBreakdown = budgetEngine.buildBreakdown(180, 0, 300, 100),
+            stays = city.stays,
+            transportOptions = emptyList(),
+            moneySavedNote = "",
+            warnings = emptyList(),
+            clarifyingFollowUp = ""
+        )
+
+        val sim = safetyEngine.simulateTransitDelay(base, delayMinutes = 120, candidatePool = city.stops)
+        assertEquals(mustReturnBy, sim.itinerary.mustReturnByMinute)
+        assertTrue("120m delay should trim at least one stop", sim.trimmedStopNames.isNotEmpty())
+        sim.itinerary.days.first().stops.forEach { stop ->
+            assertTrue(
+                "Remaining stop ${stop.id} must still clear return cutoff",
+                stop.endMinuteOfDay + stop.returnMinutesToHub <= mustReturnBy - buffer
+            )
+        }
+    }
+
+    @Test
+    fun packingListGenerator_adaptsToTransportModeAndDuration() {
+        val twoWheelerList = PackingListGenerator().generate(
+            cityId = "coimbatore",
+            mode = TripMode.SINGLE_DAY,
+            interests = listOf("Heritage"),
+            rainLikely = false,
+            durationLabel = "1 day",
+            transportMode = "two-wheeler"
+        )
+        assertTrue(twoWheelerList.any { it.label.contains("Licence", ignoreCase = true) })
+        assertTrue(twoWheelerList.any { it.label.contains("Daypack", ignoreCase = true) })
+    }
 }

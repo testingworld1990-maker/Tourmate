@@ -16,24 +16,33 @@ import com.example.data.preferences.UserPreferencesStore
 import com.example.data.remote.LiveTravelDataRepository
 import com.example.data.seed.SeedCityCatalog
 import com.example.domain.engine.BilingualScriptEngine
+import com.example.domain.engine.BudgetOptimizerEngine
 import com.example.domain.engine.PackingListGenerator
+import com.example.domain.engine.SettlementLine
 import com.example.domain.model.AppLanguage
 import com.example.domain.model.BudgetTier
 import com.example.domain.model.ChatMessage
 import com.example.domain.model.CityIntelligence
+import com.example.domain.model.Expense
+import com.example.domain.model.ExpenseCategory
+import com.example.domain.model.FareComparisonItem
 import com.example.domain.model.FoodSpot
+import com.example.domain.model.GeoLinkTarget
 import com.example.domain.model.Itinerary
 import com.example.domain.model.JournalEntry
 import com.example.domain.model.LiveAlert
 import com.example.domain.model.PackingItem
+import com.example.domain.model.PairwiseSettlement
 import com.example.domain.model.PhraseItem
 import com.example.domain.model.ReplanTrigger
+import com.example.domain.model.RoomRentTier
 import com.example.domain.model.SavedTripDoc
 import com.example.domain.model.TravelIntakeSpec
 import com.example.domain.model.TripMode
 import com.example.domain.model.TripRequest
 import com.example.domain.model.UserProfile
 import com.example.domain.model.WeatherHour
+import com.example.domain.model.WhatIfBudgetTier
 import com.example.domain.usecase.TourMateItineraryUseCase
 import com.example.platform.LocationHelper
 import com.example.platform.MlKitTranslatorHelper
@@ -76,6 +85,7 @@ class TourMateMainViewModel @Inject constructor(
     private val liveTravelRepo: LiveTravelDataRepository,
     private val seedCatalog: SeedCityCatalog,
     private val itineraryUseCase: TourMateItineraryUseCase,
+    private val budgetEngine: BudgetOptimizerEngine,
     private val packingGenerator: PackingListGenerator,
     private val scriptEngine: BilingualScriptEngine,
     private val voiceManager: VoiceAssistantManager,
@@ -172,6 +182,24 @@ class TourMateMainViewModel @Inject constructor(
     private val _lastLatLng = MutableStateFlow<Pair<Double, Double>?>(null)
     val lastLatLng: StateFlow<Pair<Double, Double>?> = _lastLatLng.asStateFlow()
 
+    private val _selectedWhatIfTier = MutableStateFlow(WhatIfBudgetTier.BACKPACKER)
+    val selectedWhatIfTier: StateFlow<WhatIfBudgetTier> = _selectedWhatIfTier.asStateFlow()
+
+    private val _simulatedDelayMinutes = MutableStateFlow(0)
+    val simulatedDelayMinutes: StateFlow<Int> = _simulatedDelayMinutes.asStateFlow()
+
+    private val _trimmedStopNames = MutableStateFlow<List<String>>(emptyList())
+    val trimmedStopNames: StateFlow<List<String>> = _trimmedStopNames.asStateFlow()
+
+    private val _offlineMembers = MutableStateFlow(listOf("You", "Friend 1"))
+    val offlineMembers: StateFlow<List<String>> = _offlineMembers.asStateFlow()
+
+    private val _offlineExpenses = MutableStateFlow<List<Expense>>(emptyList())
+    val offlineExpenses: StateFlow<List<Expense>> = _offlineExpenses.asStateFlow()
+
+    private var baselineItineraryBeforeDelay: Itinerary? = null
+    private var activeGroupSize: Int = 2
+    private var activeTransportPref: String = "bus"
     private var activeChat: Chat? = null
 
     init {
@@ -259,7 +287,9 @@ class TourMateMainViewModel @Inject constructor(
             cityId = city.cityId,
             mode = _currentItinerary.value?.mode ?: TripMode.SINGLE_DAY,
             interests = userProfile.value?.interests ?: listOf("Nature", "Food"),
-            rainLikely = hours.any { it.rainProbabilityPercent >= 50 }
+            rainLikely = hours.any { it.rainProbabilityPercent >= 50 },
+            durationLabel = _currentItinerary.value?.durationLabel.orEmpty(),
+            transportMode = activeTransportPref
         )
         offlineRepo.savePackingChecklist(city.cityId, packing)
     }
@@ -327,18 +357,23 @@ class TourMateMainViewModel @Inject constructor(
     fun generateItinerary(request: TripRequest) {
         viewModelScope.launch {
             val lang = localPrefs.value.language
+            activeGroupSize = request.groupSize.coerceAtLeast(1)
             val effectiveReq = request.copy(wheelchairOnly = request.wheelchairOnly || localPrefs.value.wheelchairOnlyFilter)
-            val plan = itineraryUseCase.buildSafeItinerary(effectiveReq, lang)
-            _currentItinerary.value = plan
+            val basePlan = itineraryUseCase.buildSafeItinerary(effectiveReq, lang)
+            val tieredPlan = applyWhatIfTierToItinerary(basePlan, _selectedWhatIfTier.value)
+            baselineItineraryBeforeDelay = tieredPlan
+            _simulatedDelayMinutes.value = 0
+            _trimmedStopNames.value = emptyList()
+            _currentItinerary.value = tieredPlan
             _selectedCityId.value = seedCatalog.getCity(request.destination, lang).cityId
             refreshCityLiveData(_selectedCityId.value)
 
-            val firstStop = plan.days.firstOrNull()?.stops?.firstOrNull()
+            val firstStop = tieredPlan.days.firstOrNull()?.stops?.firstOrNull()
             if (firstStop != null) {
                 TourMateWidgetReceiver.updateWidgetState(
                     appContext,
                     "${firstStop.name.userScript} • ${firstStop.name.localScript}",
-                    "Leave by ${scriptEngine.formatMinutesOfDay(plan.mustReturnByMinute - plan.returnBufferMinutes)}"
+                    "Leave by ${scriptEngine.formatMinutesOfDay(tieredPlan.mustReturnByMinute - tieredPlan.returnBufferMinutes)}"
                 )
             }
         }
@@ -347,11 +382,102 @@ class TourMateMainViewModel @Inject constructor(
     fun replanCurrent(trigger: ReplanTrigger) {
         val current = _currentItinerary.value ?: return
         val updated = itineraryUseCase.replan(current, trigger, localPrefs.value.language)
+        baselineItineraryBeforeDelay = updated
+        _simulatedDelayMinutes.value = 0
+        _trimmedStopNames.value = emptyList()
         _currentItinerary.value = updated
         _feedbackBanner.value = "Updated itinerary for: ${trigger.promptLabel}"
         if (localPrefs.value.voiceAutoSpeak) {
             voiceManager.speak("I updated your plan for ${trigger.promptLabel}.", localPrefs.value.language)
         }
+    }
+
+    fun selectWhatIfTier(tier: WhatIfBudgetTier) {
+        _selectedWhatIfTier.value = tier
+        activeTransportPref = when (tier) {
+            WhatIfBudgetTier.BACKPACKER -> "bus"
+            WhatIfBudgetTier.STANDARD -> "train"
+            WhatIfBudgetTier.COMFORT -> "cab"
+        }
+        val base = baselineItineraryBeforeDelay ?: _currentItinerary.value
+        if (base != null) {
+            val tieredBase = applyWhatIfTierToItinerary(base, tier)
+            baselineItineraryBeforeDelay = tieredBase
+            val delay = _simulatedDelayMinutes.value
+            if (delay > 0) {
+                val sim = itineraryUseCase.simulateTransitDelay(tieredBase, delay, localPrefs.value.language)
+                _currentItinerary.value = sim.itinerary
+                _trimmedStopNames.value = sim.trimmedStopNames
+            } else {
+                _currentItinerary.value = tieredBase
+            }
+        }
+        viewModelScope.launch { refreshCityLiveData(_selectedCityId.value) }
+    }
+
+    fun simulateTransitDelay(delayMinutes: Int) {
+        val current = _currentItinerary.value ?: return
+        val baseline = baselineItineraryBeforeDelay ?: current.also { baselineItineraryBeforeDelay = it }
+        val result = itineraryUseCase.simulateTransitDelay(baseline, delayMinutes, localPrefs.value.language)
+        _simulatedDelayMinutes.value = result.delayMinutes
+        _trimmedStopNames.value = result.trimmedStopNames
+        _currentItinerary.value = result.itinerary
+        _feedbackBanner.value = if (delayMinutes == 0) {
+            "Delay cleared — full itinerary restored."
+        } else if (result.trimmedStopNames.isNotEmpty()) {
+            "Delay +${delayMinutes}m: trimmed ${result.trimmedStopNames.joinToString(", ")} to protect return cutoff."
+        } else {
+            "Delay +${delayMinutes}m simulated — all stops still fit safely!"
+        }
+    }
+
+    private fun applyWhatIfTierToItinerary(plan: Itinerary, tier: WhatIfBudgetTier): Itinerary {
+        val fares = budgetEngine.buildTieredFareTable(
+            tier = tier,
+            distanceKm = when (plan.destination.lowercase()) {
+                "kodaikanal" -> 175
+                "madurai" -> 215
+                else -> 120
+            },
+            groupSize = activeGroupSize,
+            destination = plan.destination
+        )
+        val rooms = budgetEngine.buildTieredRoomRents(tier, plan.stays, plan.destination)
+        val pickedFare = fares.firstOrNull { it.isRecommendedForTier } ?: fares.first()
+        val pickedRoom = rooms.firstOrNull { it.isRecommendedForTier } ?: rooms.first()
+
+        val newTransportInr = if (plan.mode == TripMode.FREE_TIME) {
+            when (tier) {
+                WhatIfBudgetTier.BACKPACKER -> 140
+                WhatIfBudgetTier.STANDARD -> 280
+                WhatIfBudgetTier.COMFORT -> 650
+            }
+        } else {
+            pickedFare.totalGroupFareInr
+        }
+        val nights = (plan.days.size - 1).coerceAtLeast(0)
+        val newStayInr = if (plan.mode == TripMode.MULTI_DAY && nights > 0) pickedRoom.rentPerNightInr * nights else 0
+
+        val updatedTransportOptions = plan.transportOptions.map { opt ->
+            val rec = when (tier) {
+                WhatIfBudgetTier.COMFORT -> opt.id == "private_cab"
+                else -> opt.id == "mix_bus_local"
+            }
+            opt.copy(isRecommended = rec)
+        }
+        val breakdown = budgetEngine.buildBreakdown(
+            transportInr = newTransportInr,
+            stayInr = newStayInr,
+            foodInr = plan.budgetBreakdown.foodInr,
+            ticketsInr = plan.budgetBreakdown.ticketsInr
+        )
+        val tierNote = "${tier.label} Tier: ${pickedFare.modeName} (₹${pickedFare.farePerPersonInr}/head)" +
+            if (newStayInr > 0) " + ${pickedRoom.tierName} (₹${pickedRoom.rentPerNightInr}/nt)" else ""
+        return plan.copy(
+            budgetBreakdown = breakdown,
+            transportOptions = updatedTransportOptions,
+            moneySavedNote = tierNote
+        )
     }
 
     fun saveCurrentItinerary() {
@@ -466,11 +592,17 @@ class TourMateMainViewModel @Inject constructor(
                 val parsedIntake = aiRepo.parseIntakeJson(replyText)
                 if (parsedIntake != null) {
                     val (spec, prettyJson) = parsedIntake
+                    activeGroupSize = spec.groupSize.coerceAtLeast(1)
+                    activeTransportPref = spec.transportMode
                     val matchedDestCity = seedCatalog.findCityOrNull(spec.destinations, lang)
                     var seededPlan: Itinerary? = null
                     if (matchedDestCity != null) {
                         val req = buildTripRequestFromIntake(spec, "${matchedDestCity.cityName} Bus Stand")
-                        seededPlan = itineraryUseCase.buildSafeItinerary(req, lang)
+                        val built = itineraryUseCase.buildSafeItinerary(req, lang)
+                        seededPlan = applyWhatIfTierToItinerary(built, _selectedWhatIfTier.value)
+                        baselineItineraryBeforeDelay = seededPlan
+                        _simulatedDelayMinutes.value = 0
+                        _trimmedStopNames.value = emptyList()
                         _currentItinerary.value = seededPlan
                         _selectedCityId.value = matchedDestCity.cityId
                         refreshCityLiveData(matchedDestCity.cityId)
@@ -511,10 +643,20 @@ class TourMateMainViewModel @Inject constructor(
             }.onFailure { err ->
                 _isAiBusy.value = false
                 _aiStatusMessage.value = null
+                val matchedFallbackCity = seedCatalog.findCityOrNull(userPrompt, lang)
+                val fallbackPlan = matchedFallbackCity?.let { city ->
+                    itineraryUseCase.buildSafeItinerary(
+                        TripRequest(destination = city.cityName, mode = TripMode.SINGLE_DAY, budgetInr = 1500),
+                        lang
+                    )
+                }
+                val targetName = matchedFallbackCity?.cityName ?: getSelectedCity().cityName
                 val errMsg = ChatMessage(
                     id = "e_${System.currentTimeMillis()}",
                     isUser = false,
-                    text = "AI service error: ${err.localizedMessage ?: "Unable to reach Gemini right now."}"
+                    text = "AI service note: ${err.localizedMessage ?: "Unable to reach Gemini right now."}\n\n${buildOfflineFareAndStaySummary(targetName, groupSize = 2)}",
+                    bilingualHighlight = matchedFallbackCity?.bilingualName,
+                    attachedItinerary = fallbackPlan
                 )
                 _chatMessages.value = _chatMessages.value + errMsg
             }
@@ -545,14 +687,176 @@ class TourMateMainViewModel @Inject constructor(
                 voiceManager.speak("Your itinerary for ${spec.destinations} is ready on screen.", fallbackLang)
             }
         }.onFailure { err ->
+            val targetName = spec.destinations.ifBlank { matchedDestCity?.cityName ?: getSelectedCity().cityName }
             val errMsg = ChatMessage(
                 id = "ep_${System.currentTimeMillis()}",
                 isUser = false,
-                text = "Itinerary generation error: ${err.localizedMessage ?: "Unable to build itinerary right now."}",
+                text = "Cloud itinerary note: ${err.localizedMessage ?: "Unable to reach Gemini right now."}\n\n${buildOfflineFareAndStaySummary(targetName, spec.groupSize)}",
                 bilingualHighlight = matchedDestCity?.bilingualName,
                 attachedItinerary = seededPlan
             )
             _chatMessages.value = _chatMessages.value + errMsg
+        }
+    }
+
+    private fun buildOfflineFareAndStaySummary(destination: String, groupSize: Int): String {
+        val city = seedCatalog.findCityOrNull(destination, localPrefs.value.language) ?: getSelectedCity()
+        val fares = budgetEngine.buildClearFareTable(distanceKm = 180, groupSize = groupSize, destination = destination)
+        val rooms = budgetEngine.buildRoomRentTiers(city.stays, destination)
+        val fareLines = fares.joinToString("\n") {
+            "• ${it.modeName}: ₹${it.farePerPersonInr}/person (₹${it.totalGroupFareInr} total) — ${it.estDurationLabel}"
+        }
+        val roomLines = rooms.joinToString("\n") {
+            "• ${it.tierName}: ₹${it.rentPerNightInr}/night (${it.areaLabel})"
+        }
+        return "Key-Free Fare & Room Guide for $destination ($groupSize traveler${if (groupSize > 1) "s" else ""}):\n" +
+            "Bus vs Cab Fares:\n$fareLines\n\nRoom Rents:\n$roomLines"
+    }
+
+    fun getClearFareTable(): List<FareComparisonItem> {
+        val itin = _currentItinerary.value
+        val dest = itin?.destination ?: getSelectedCity().cityName
+        return budgetEngine.buildTieredFareTable(
+            tier = _selectedWhatIfTier.value,
+            distanceKm = when (dest.lowercase()) {
+                "kodaikanal" -> 175
+                "madurai" -> 215
+                else -> 180
+            },
+            groupSize = activeGroupSize,
+            destination = dest
+        )
+    }
+
+    fun getRoomRentTiers(): List<RoomRentTier> {
+        val city = getSelectedCity()
+        val stays = _currentItinerary.value?.stays ?: city.stays
+        return budgetEngine.buildTieredRoomRents(
+            tier = _selectedWhatIfTier.value,
+            stays = stays,
+            cityName = city.cityName
+        )
+    }
+
+    fun updateOfflineMembers(csv: String) {
+        val parsed = csv.split(",")
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+        if (parsed.size >= 2) {
+            _offlineMembers.value = parsed
+        } else if (parsed.size == 1) {
+            _offlineMembers.value = listOf(parsed.first(), "Friend 1")
+        }
+    }
+
+    fun addOfflineExpense(title: String, category: ExpenseCategory, amountInr: Int, paidByName: String) {
+        if (amountInr <= 0) return
+        val members = _offlineMembers.value
+        val payer = if (paidByName in members) paidByName else members.firstOrNull() ?: "You"
+        val item = Expense(
+            id = "off_${System.currentTimeMillis()}_${_offlineExpenses.value.size}",
+            groupTripId = "offline_local",
+            paidByName = payer,
+            title = title.ifBlank { category.label },
+            category = category,
+            amountInr = amountInr,
+            splitCount = members.size.coerceAtLeast(1)
+        )
+        _offlineExpenses.value = _offlineExpenses.value + item
+    }
+
+    fun removeOfflineExpense(id: String) {
+        _offlineExpenses.value = _offlineExpenses.value.filterNot { it.id == id }
+    }
+
+    fun getOfflineGroupBalances(): List<SettlementLine> =
+        budgetEngine.calculateGroupBalances(_offlineExpenses.value, _offlineMembers.value)
+
+    fun getOfflinePairwiseSettlements(): List<PairwiseSettlement> =
+        budgetEngine.calculatePairwiseSettlements(_offlineExpenses.value, _offlineMembers.value)
+
+    fun getSurvivalGeoTargets(): List<GeoLinkTarget> {
+        val city = getSelectedCity()
+        val itin = _currentItinerary.value
+        val targets = mutableListOf(
+            GeoLinkTarget(
+                label = itin?.returnHub?.userScript ?: "${city.cityName} Main Bus Stand",
+                areaHint = "Main Transit Hub (Return Cutoff Point)",
+                latitude = city.latitude,
+                longitude = city.longitude
+            )
+        )
+        val outskirtsStay = city.stays.firstOrNull { it.isOutskirts } ?: city.stays.firstOrNull()
+        if (outskirtsStay != null) {
+            targets += GeoLinkTarget(
+                label = outskirtsStay.name,
+                areaHint = "Recommended Stay • ${outskirtsStay.areaName} (₹${outskirtsStay.pricePerNightInr}/nt)",
+                latitude = city.latitude + 0.018,
+                longitude = city.longitude - 0.016
+            )
+        }
+        val stops = itin?.days?.firstOrNull()?.stops ?: city.stops
+        stops.forEach { stop ->
+            targets += GeoLinkTarget(
+                label = stop.name.userScript,
+                areaHint = "Stop • ${stop.busBoardRoute.userScript}",
+                latitude = stop.latitude,
+                longitude = stop.longitude
+            )
+        }
+        return targets
+    }
+
+    fun buildWhatsAppTripCard(): String {
+        val itin = _currentItinerary.value
+        val city = getSelectedCity()
+        val tier = _selectedWhatIfTier.value
+        val fares = getClearFareTable()
+        val rooms = getRoomRentTiers()
+        val topFare = fares.firstOrNull { it.isRecommendedForTier } ?: fares.first()
+        val topRoom = rooms.firstOrNull { it.isRecommendedForTier } ?: rooms.first()
+        val settlements = getOfflinePairwiseSettlements()
+        val expensesTotal = _offlineExpenses.value.sumOf { it.amountInr }
+
+        return buildString {
+            appendLine("*TourMate AI — Trip Card*")
+            appendLine("${itin?.title ?: "${city.cityName} Plan"} (${tier.label} Mode)")
+            if (itin != null) {
+                val leaveBy = formatTime(itin.mustReturnByMinute - itin.returnBufferMinutes)
+                val cutoff = formatTime(itin.mustReturnByMinute)
+                appendLine("Return Alert: Leave final stop by *$leaveBy* (${itin.returnBufferMinutes}m buffer before $cutoff at ${itin.returnHub.userScript})")
+                if (_simulatedDelayMinutes.value > 0) {
+                    val trimmed = _trimmedStopNames.value
+                    appendLine("Delay Guard (+${_simulatedDelayMinutes.value}m): " +
+                        if (trimmed.isNotEmpty()) "Trimmed ${trimmed.joinToString(", ")} to protect return cutoff." else "All stops still fit.")
+                }
+                appendLine()
+                appendLine("*Itinerary Stops:*")
+                itin.days.firstOrNull()?.stops?.forEachIndexed { idx, s ->
+                    appendLine("${idx + 1}. ${formatTime(s.startMinuteOfDay)}–${formatTime(s.endMinuteOfDay)} • ${s.name.userScript} (${s.name.localScript})")
+                }
+            }
+            appendLine()
+            appendLine("*Fare & Stay Pick (${tier.label}):*")
+            appendLine("• Transit: ${topFare.modeName} — ₹${topFare.farePerPersonInr}/person (₹${topFare.totalGroupFareInr} group)")
+            appendLine("• Stay Tier: ${topRoom.tierName} — ₹${topRoom.rentPerNightInr}/night")
+            if (itin != null) {
+                appendLine("• Est. Trip Total: ₹${itin.budgetBreakdown.totalInr}")
+            }
+            if (_offlineExpenses.value.isNotEmpty()) {
+                appendLine()
+                appendLine("*Group Split (Total ₹$expensesTotal):*")
+                if (settlements.isEmpty()) {
+                    appendLine("• All settled!")
+                } else {
+                    settlements.forEach { st ->
+                        appendLine("• ${st.fromName} owes ${st.toName}: ₹${st.amountInr}")
+                    }
+                }
+            }
+            appendLine()
+            append("Emergency: 112 | Women: 181 | Offline Survival Card ready in TourMate AI")
         }
     }
 
@@ -737,8 +1041,6 @@ class TourMateMainViewModel @Inject constructor(
         }
     }
 
-    fun isMapsKeySet(): Boolean = liveTravelRepo.isMapsKeyConfigured()
-    fun isYoutubeKeySet(): Boolean = liveTravelRepo.isYoutubeKeyConfigured()
     fun formatTime(min: Int): String = scriptEngine.formatMinutesOfDay(min)
 
     override fun onCleared() {

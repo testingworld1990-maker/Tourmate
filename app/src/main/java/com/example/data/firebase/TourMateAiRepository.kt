@@ -9,6 +9,7 @@ import com.example.domain.model.ChatMessage
 import com.example.domain.model.TravelIntakeSpec
 import com.example.domain.model.UserProfile
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.Chat
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.FunctionDeclaration
@@ -41,7 +42,7 @@ private const val FALLBACK_MODEL = "gemini-3.5-flash-lite"
 
 data class VoiceTurnResult(
     val reply: Result<String>,
-    val activeChat: Chat
+    val activeChat: Chat?
 )
 
 @Singleton
@@ -266,19 +267,24 @@ class TourMateAiRepository @Inject constructor(
         Firebase.ai.generativeModel(modelName = FALLBACK_MODEL)
     }
 
+    fun isCloudAiReady(): Boolean = runCatching { FirebaseApp.getInstance() }.isSuccess
+
     fun startVoiceChatSession(
         language: AppLanguage,
         profile: UserProfile?,
         history: List<ChatMessage> = emptyList(),
         modelName: String = PRIMARY_MODEL,
         includeTools: Boolean = false
-    ): Chat {
+    ): Chat? {
+        if (!isCloudAiReady()) return null
         val mappedHistory = history.takeLast(12).map { msg ->
             val rawText = msg.intakeJsonRaw ?: msg.text
             content(role = if (msg.isUser) "user" else "model") { text(rawText) }
         }
-        return createChatModel(language, profile, modelName = modelName, includeTools = includeTools)
-            .startChat(history = mappedHistory)
+        return runCatching {
+            createChatModel(language, profile, modelName = modelName, includeTools = includeTools)
+                .startChat(history = mappedHistory)
+        }.getOrNull()
     }
 
     fun parseIntakeJson(rawText: String): Pair<TravelIntakeSpec, String>? =
@@ -289,9 +295,12 @@ class TourMateAiRepository @Inject constructor(
         profile: UserProfile?,
         fallbackLanguage: AppLanguage
     ): Result<String> {
+        if (!isCloudAiReady()) {
+            return Result.failure(IllegalStateException("Cloud Firebase AI is not configured in this build."))
+        }
         val outputLang = spec.language.ifBlank { fallbackLanguage.englishName }
         val prompt = """
-            You are an expert local travel organizer and route planner. Create a concise, zero-backtracking, budget-friendly travel itinerary from these confirmed intake details:
+            You are an expert local travel organizer and route planner. Create a very clear, easy-to-scan, zero-backtracking, budget-friendly travel itinerary from these confirmed intake details:
             - Origin: ${spec.origin}
             - Destination(s): ${spec.destinations}
             - Date: ${spec.travelDate}
@@ -300,17 +309,18 @@ class TourMateAiRepository @Inject constructor(
             - Stay Plan: ${spec.stayPlan}
             - Group & Transport: ${spec.groupType} (${spec.groupSize} traveler(s)) via ${spec.transportMode}
             - Interests: ${spec.interests}
-            - Output Language: Write the entire itinerary in $outputLang.
+            - Output Language: Write the entire response in $outputLang.
 
-            Include:
-            1. Smart zero-backtracking chronological schedule with realistic travel times, opening hours, and a safe return buffer before ${spec.endTime}.
-            2. Local bus/train board names in both $outputLang and local script.
-            3. Itemized expense breakdown staying under ${spec.budgetAmount} ${spec.currency} with a 10% buffer, preferring public transit, free/low-cost stops, and authentic local eateries.
-            4. Safety tips, dress codes, and 1-2 low-cost backup options.
+            Format clearly with these 5 labeled sections:
+            1. ROUTE & SCHEDULE (Zero Backtracking): Chronological time slots with travel durations, opening hours, and a safe return buffer before ${spec.endTime}. Include local bus/train board names in both $outputLang and local script.
+            2. BUS FARE vs CAB FARE & TRANSIT COMPARISON: Compare estimated fares clearly (e.g., TNSTC/Express Bus vs Passenger/Express Train vs Share-Auto vs Private 4-Seater Cab / Tempo Traveller) with approximate ${spec.currency} cost per person and for ${spec.groupSize} traveler(s), highlighting the best budget pick.
+            3. ROOM RENTS & STAY COMPARISON: Even if stay_plan is "${spec.stayPlan}", clearly list whether overnight stay is needed (₹0 if day trip) AND provide clear approximate per-night room rents near ${spec.destinations} (Budget Dormitory / Retiring Room, Outskirts Homestay, Standard Lodge, City Hotel) so the user knows exact stay costs if needed.
+            4. ITEMIZED BUDGET BREAKDOWN: Transport, food (local mess / annadhanam / budget tiffin), entry fees, stay, and 10% emergency buffer staying within ${spec.budgetAmount} ${spec.currency}.
+            5. SAFETY, DRESS CODE & BACKUP OPTIONS: Key dress codes, safety notes, and 1-2 low-cost backup spots.
         """.trimIndent()
 
         val organizerSystem = content {
-            text("You are TourMate, an expert multilingual Indian travel organizer. Always reply in $outputLang.")
+            text("You are TourMate, an expert multilingual Indian travel organizer. Keep headings clear, scannable, and practical. Always reply in $outputLang.")
         }
 
         return try {
@@ -364,16 +374,22 @@ class TourMateAiRepository @Inject constructor(
     }
 
     suspend fun sendVoiceTurn(
-        chat: Chat,
+        chat: Chat?,
         userText: String,
         preferredLanguage: AppLanguage,
         profile: UserProfile?,
         priorHistory: List<ChatMessage>,
         onToolStatus: (String) -> Unit = {}
     ): VoiceTurnResult {
-        var currentChat = chat
+        if (chat == null || !isCloudAiReady()) {
+            return VoiceTurnResult(
+                Result.failure(IllegalStateException("Cloud Firebase AI is not configured in this build (no Firebase secret/config).")),
+                null
+            )
+        }
+        var currentChat: Chat? = chat
         try {
-            val reply = executeChatTurn(currentChat, userText, preferredLanguage, onToolStatus)
+            val reply = executeChatTurn(chat, userText, preferredLanguage, onToolStatus)
             if (reply.isNotBlank()) return VoiceTurnResult(Result.success(reply), currentChat)
             throw IllegalStateException("Empty AI response.")
         } catch (e: CancellationException) {
@@ -395,6 +411,9 @@ class TourMateAiRepository @Inject constructor(
                 includeTools = false
             )
             currentChat = directChat
+            if (directChat == null) {
+                return VoiceTurnResult(Result.failure(firstErr), null)
+            }
             return try {
                 val directReply = withTimeout(AI_TIMEOUT_MS) {
                     directChat.sendMessage(userText).text?.trim().orEmpty()
@@ -418,6 +437,10 @@ class TourMateAiRepository @Inject constructor(
         language: AppLanguage,
         profile: UserProfile?
     ): Flow<String> = flow {
+        if (!isCloudAiReady()) {
+            emit("Cloud Firebase AI is not configured in this build. Using offline travel & fare engine.")
+            return@flow
+        }
         val model = createChatModel(language, profile)
         val buffer = StringBuilder()
         withTimeout(AI_TIMEOUT_MS) {
@@ -436,6 +459,9 @@ class TourMateAiRepository @Inject constructor(
         language: AppLanguage,
         profile: UserProfile?
     ): Result<JSONObject> {
+        if (!isCloudAiReady()) {
+            return Result.failure(IllegalStateException("Cloud Firebase AI is not configured in this build."))
+        }
         return try {
             val raw = withTimeout(AI_TIMEOUT_MS) {
                 createStructuredModel(language, profile, PRIMARY_MODEL).generateContent(prompt).text
@@ -460,6 +486,9 @@ class TourMateAiRepository @Inject constructor(
         city: String,
         targetLang: AppLanguage
     ): Result<String> {
+        if (!isCloudAiReady()) {
+            return Result.failure(IllegalStateException("Cloud Firebase AI is not configured in this build."))
+        }
         val prompt = """
             Translate and summarize this local food review video in ${targetLang.englishName} (${targetLang.nativeName}) in 2 short traveler-friendly sentences.
             City: $city

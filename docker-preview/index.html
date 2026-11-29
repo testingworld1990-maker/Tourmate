@@ -7,24 +7,50 @@
   <style>
     :root {
       --bg: #f6f8f7; --card: #ffffff; --primary: #0a5c5e; --primary-soft: #dff4f4;
-      --accent: #b55400; --text: #18201f; --muted: #54615f; --safe: #1a7f4b; --danger: #ba1a1a;
+      --accent: #b55400; --accent-soft: #fff2e2; --text: #18201f; --muted: #4b5755;
+      --safe: #157347; --safe-soft: #dcf5e7; --danger: #ba1a1a; --border: #d5e1df;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); }
-    header { background: linear-gradient(135deg, #0a4d4e, #127375); color: #fff; padding: 24px 20px; }
-    .wrap { max-width: 980px; margin: 0 auto; padding: 20px; display: grid; gap: 16px; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.45; }
+    header { background: linear-gradient(135deg, #0a4d4e, #127375); color: #fff; padding: 22px 20px; }
+    .wrap { max-width: 1060px; margin: 0 auto; padding: 20px; display: grid; gap: 16px; }
     .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     .card { background: var(--card); border-radius: 18px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
-    button, select, input { font-size: 14px; padding: 10px 14px; border-radius: 12px; border: 1px solid #cbd5d3; }
-    button { background: var(--primary); color: #fff; border: none; cursor: pointer; font-weight: 600; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+    button, select, input { font-size: 14px; padding: 10px 14px; border-radius: 12px; border: 1px solid #c6d3d0; min-height: 42px; }
+    button { background: var(--primary); color: #fff; border: none; cursor: pointer; font-weight: 600; transition: opacity 0.15s; }
+    button:hover { opacity: 0.92; }
     button.secondary { background: var(--primary-soft); color: var(--primary); }
+    button.active-pill { background: var(--primary); color: #fff; }
     button.danger { background: var(--danger); }
+    button.whatsapp { background: #128c7e; color: #fff; }
     .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--primary-soft); color: var(--primary); }
-    .safe { background: #dcf5e7; color: var(--safe); }
+    .safe { background: var(--safe-soft); color: var(--safe); }
+    .warn-box { background: var(--accent-soft); border-left: 4px solid var(--accent); padding: 10px 12px; border-radius: 10px; color: #4a2300; font-size: 13.5px; font-weight: 600; }
     .bilingual { background: #eef7f7; border-left: 4px solid var(--primary); padding: 10px 12px; border-radius: 8px; margin: 8px 0; }
-    dialog { border: none; border-radius: 22px; padding: 24px; max-width: 480px; width: 92%; background: #0a4d4e; color: #fff; }
+    .chat-box { max-height: 320px; overflow-y: auto; display: grid; gap: 10px; padding: 12px; background: #f2f6f5; border-radius: 14px; border: 1px solid var(--border); }
+    .bubble { max-width: 88%; padding: 10px 14px; border-radius: 14px; font-size: 14px; }
+    .bubble.user { justify-self: end; background: var(--primary); color: #fff; }
+    .bubble.bot { justify-self: start; background: #fff; border: 1px solid var(--border); }
+    .json-box { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 12px; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; overflow-x: auto; white-space: pre; }
+    .segmented { display: inline-flex; background: #e8f0ef; padding: 4px; border-radius: 14px; gap: 4px; flex-wrap: wrap; }
+    .segmented button { background: transparent; color: var(--text); min-height: 38px; padding: 8px 14px; border-radius: 10px; }
+    .segmented button.active { background: var(--primary); color: #fff; }
+    .why-toggle { background: #eaf4f4; color: var(--primary); border: 1px solid #c5dfdf; padding: 5px 10px; font-size: 12px; border-radius: 999px; min-height: 32px; margin-top: 6px; }
+    .why-panel { display: none; margin-top: 8px; background: #f7fbfb; border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 12.5px; color: var(--text); }
+    .why-panel.open { display: block; }
+    .checklist-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; background: #f8fbfa; border: 1px solid var(--border); margin-bottom: 6px; cursor: pointer; }
+    .checklist-item input { width: 18px; height: 18px; min-height: 18px; margin-top: 2px; }
+    .geo-card { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; background: #f8fbfa; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px; }
+    .geo-links a { text-decoration: none; font-weight: 700; font-size: 12.5px; color: var(--primary); padding: 6px 10px; background: var(--primary-soft); border-radius: 8px; margin-left: 4px; display: inline-block; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 8px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
+    tr.highlight { background: #eefaf2; }
+    dialog { border: none; border-radius: 22px; padding: 24px; max-width: 500px; width: 92%; background: #0a4d4e; color: #fff; }
     dialog::backdrop { background: rgba(0,0,0,0.65); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
   </style>
 </head>
 <body>
@@ -32,9 +58,9 @@
   <div class="wrap" style="padding:0;">
     <div class="row" style="justify-content:space-between;">
       <div>
-        <span class="badge" style="background:#ffb870;color:#2d1600;">Voice-First Multilingual Companion</span>
+        <span class="badge" style="background:#ffb870;color:#2d1600;">No Secret Keys • No Login Required • Offline Ready</span>
         <h1 style="margin:8px 0 4px;">TourMate AI</h1>
-        <p style="margin:0;opacity:0.9;">Turn any 1-hour layover or 3-day leave into a safe, budget-smart Indian trip.</p>
+        <p style="margin:0;opacity:0.92;">Transparent AI trade-offs, What-If tiers, Bus vs Cab &amp; Room Rents, Offline Survival Card, Expense Splitter &amp; WhatsApp Share.</p>
       </div>
       <div class="row">
         <select id="langSelect" aria-label="Preferred Language">
@@ -49,24 +75,85 @@
 </header>
 
 <main class="wrap">
+  <!-- Section 1: Multilingual Travel Intake Assistant -->
   <section class="card">
     <div class="row" style="justify-content:space-between;">
-      <h2 style="margin:0;">Free Time Gap &amp; Return-Time Guard</h2>
-      <span id="keyStatus" class="badge">Checking configuration...</span>
+      <div>
+        <h2 style="margin:0;">Multilingual Travel Intake &amp; Planner</h2>
+        <p style="margin:4px 0 0;color:var(--muted);font-size:14px;">Say or type your trip details (even Tanglish/Hinglish). Confirm once to unlock What-If tiers, Why AI picked breakdowns, Packing &amp; WhatsApp Trip Card.</p>
+      </div>
+      <span id="keyStatus" class="badge">Checking mode...</span>
     </div>
-    <p style="color:var(--muted);">Never miss your night bus, train, or meeting — every stop fits strictly inside your return window with a 45-minute safety buffer.</p>
 
-    <div class="row" style="margin-bottom:12px;">
+    <div class="row" style="margin:10px 0;">
+      <span style="font-size:12px;color:var(--muted);">Try sample:</span>
+      <button class="secondary quickSample" data-text="Madurai to Vadalur, 1 day, 8:30 AM to 6:00 PM, around 1000 rupees per person, in English">Madurai to Vadalur (₹1000)</button>
+      <button class="secondary quickSample" data-text="Coimbatore to Kodaikanal, 2 days, 8 AM to 8 PM, budget 3500 per person for 3 friends, Tamil">Coimbatore to Kodai (2 days)</button>
+      <button id="resetIntakeBtn" class="secondary">Reset Chat</button>
+    </div>
+
+    <div id="chatStream" class="chat-box">
+      <div class="bubble bot">Namaste / Vanakkam! Tell me your starting city, destination, timing, budget, and preferred language. Works completely without secret keys or sign-in.</div>
+    </div>
+
+    <div class="row" style="margin-top:10px;">
+      <input id="intakeInput" type="text" placeholder="Type or tap Mic (e.g. Madurai to Vadalur, 1 day, 8:30 to 6, 1000 rs, English)..." style="flex:1;min-width:240px;" />
+      <button id="micBtn" class="secondary">Speak</button>
+      <button id="sendIntakeBtn">Send</button>
+    </div>
+
+    <div id="intakeResultArea" style="display:none;margin-top:14px;gap:12px;"></div>
+  </section>
+
+  <!-- Section 2: Trip Results, What-If Switcher & Delay Guard -->
+  <section class="card">
+    <div class="row" style="justify-content:space-between;">
+      <div>
+        <h2 style="margin:0;">Smart Trip Explorer &amp; Return-Time Guard</h2>
+        <p style="color:var(--muted);margin:4px 0 0;font-size:14px;">Switch budget tiers live without re-running intake, or simulate a transit delay to watch low-priority stops auto-trim safely.</p>
+      </div>
+      <span class="badge safe">45m Return Safety Buffer</span>
+    </div>
+
+    <div class="row" style="margin:12px 0;">
       <label>City <select id="citySelect">
         <option value="coimbatore">Coimbatore (கோயம்புத்தூர்)</option>
         <option value="kodaikanal">Kodaikanal (கொடைக்கானல்)</option>
         <option value="madurai">Madurai (மதுரை)</option>
       </select></label>
       <label>Free From <input id="startHour" type="number" min="6" max="20" value="14" style="width:76px;" />:00</label>
-      <label>Bus/Train At <input id="returnHour" type="number" min="10" max="23" value="20" style="width:76px;" />:00</label>
+      <label>Return Cutoff <input id="returnHour" type="number" min="10" max="23" value="20" style="width:76px;" />:00</label>
       <label>Budget ₹ <input id="budgetInput" type="number" min="200" max="20000" value="1500" style="width:96px;" /></label>
       <label>Group <input id="groupInput" type="number" min="1" max="15" value="2" style="width:70px;" /></label>
       <button id="planBtn">Build Safe Plan</button>
+    </div>
+
+    <!-- Interactive What-If Budget Tier Switcher -->
+    <div class="row" style="justify-content:space-between;background:#f3f8f7;padding:10px 12px;border-radius:14px;border:1px solid var(--border);margin-bottom:10px;">
+      <div>
+        <strong style="font-size:13.5px;color:var(--primary);">Interactive 'What-If' Budget Tier:</strong>
+        <span style="font-size:12px;color:var(--muted);display:block;">Dynamically swaps bus/train/cab &amp; room tiers in real time</span>
+      </div>
+      <div class="segmented" id="explorerTierBar">
+        <button class="tierBtn active" data-tier="backpacker">Backpacker</button>
+        <button class="tierBtn" data-tier="standard">Standard</button>
+        <button class="tierBtn" data-tier="comfort">Comfort</button>
+      </div>
+    </div>
+
+    <!-- Delay Simulator / Adjuster -->
+    <div class="row" style="justify-content:space-between;background:#fff8ef;padding:10px 12px;border-radius:14px;border:1px solid #f2dcc2;margin-bottom:10px;">
+      <div>
+        <strong style="font-size:13.5px;color:var(--accent);">Return-Time Delay Simulator:</strong>
+        <span style="font-size:12px;color:#663a00;display:block;">Marks a transit leg delayed &amp; auto-trims low-priority stops</span>
+      </div>
+      <div class="segmented" id="delayBar">
+        <button class="delayBtn active" data-delay="0">On Time</button>
+        <button class="delayBtn" data-delay="30">+30m</button>
+        <button class="delayBtn" data-delay="60">+60m</button>
+        <button class="delayBtn" data-delay="90">+90m</button>
+        <button class="delayBtn" data-delay="120">+120m</button>
+      </div>
     </div>
 
     <div class="row">
@@ -74,35 +161,79 @@
       <button class="secondary replanBtn" data-trigger="TIRED">I'm tired</button>
       <button class="secondary replanBtn" data-trigger="RAINING">It started raining</button>
       <button class="secondary replanBtn" data-trigger="BUDGET_OVER">Budget is over</button>
-      <button class="secondary replanBtn" data-trigger="BUS_DELAYED">Bus delayed 2 hours</button>
+      <button class="secondary replanBtn" data-trigger="BUS_DELAYED">Return Bus Delayed +2h</button>
     </div>
   </section>
 
   <section id="summaryBanner" class="card" style="background:#dff4f4;"></section>
 
-  <section id="stopsGrid" class="grid"></section>
-
-  <section class="grid">
-    <div class="card" id="budgetCard"></div>
-    <div class="card" id="weatherCard"></div>
-    <div class="card">
-      <h3 style="margin-top:0;">Safety &amp; Emergency Helplines (Offline Ready)</h3>
-      <p id="safetyScores" style="font-weight:700;"></p>
-      <ul style="padding-left:18px;margin:8px 0;">
-        <li>All-in-One India Emergency: <strong>112</strong></li>
-        <li>Women Helpline: <strong>181</strong></li>
-        <li>Ambulance: <strong>108</strong> • Railway: <strong>139</strong></li>
-      </ul>
-      <button class="danger" onclick="alert('SOS live coordinates ready to share with emergency contact.')">SOS Live Share Preview</button>
+  <!-- Main Results Sub-Tabs: Route & Fares | Trip Essentials (Packing & Survival) | Expense Splitter -->
+  <div class="row" style="justify-content:space-between;">
+    <div class="segmented" id="mainResultTabs">
+      <button class="resultTabBtn active" data-tab="tabRoute">Route, Fares &amp; Rooms</button>
+      <button class="resultTabBtn" data-tab="tabEssentials">Trip Essentials (Packing &amp; Survival)</button>
+      <button class="resultTabBtn" data-tab="tabSplitter">Offline Expense Splitter</button>
     </div>
-  </section>
+    <button id="shareTripCardBtn" class="whatsapp">Share Trip Card (WhatsApp)</button>
+  </div>
 
-  <section class="card">
-    <h3 style="margin-top:0;">Full Android Jetpack Compose App Included</h3>
-    <p style="margin:0;color:var(--muted);">
-      This repository ships the complete native Android Kotlin + Jetpack Compose application (<code>app/src/main/java/com/example/</code>) featuring Firebase AI Logic (<code>gemini-3.8-flash</code> + <code>gemini-3.5-flash-lite</code>), Cloud Firestore with Google Sign-In, Room offline caching, CameraX + ML Kit OCR translation, Google Maps Compose, group UPI bill splitting, and a home-screen widget.
-    </p>
-  </section>
+  <div id="tabRoute" class="tab-panel active">
+    <section id="stopsGrid" class="grid" style="margin-bottom:16px;"></section>
+
+    <section class="grid" style="margin-bottom:16px;">
+      <div class="card" id="fareCompareCard"></div>
+      <div class="card" id="roomRentCard"></div>
+    </section>
+
+    <section class="grid">
+      <div class="card" id="budgetCard"></div>
+      <div class="card" id="weatherCard"></div>
+    </section>
+  </div>
+
+  <div id="tabEssentials" class="tab-panel">
+    <section class="grid">
+      <div class="card" id="packingCard"></div>
+      <div class="card" id="survivalCard"></div>
+    </section>
+  </div>
+
+  <div id="tabSplitter" class="tab-panel">
+    <section class="card">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <h3 style="margin:0;">Offline Group Expense Splitter (No Login Needed)</h3>
+          <p style="margin:4px 0 0;color:var(--muted);font-size:13.5px;">Log shared cab, room, and meal costs offline and see exact "who owes whom" settlements.</p>
+        </div>
+        <span class="badge safe" id="splitTotalBadge">Total: ₹0</span>
+      </div>
+
+      <div class="row" style="margin:12px 0;">
+        <label style="flex:1;min-width:220px;">Travelers (comma separated)
+          <input id="splitMembersInput" type="text" value="You, Arun, Priya" style="width:100%;margin-top:4px;" />
+        </label>
+        <button id="updateMembersBtn" class="secondary" style="align-self:flex-end;">Update Group</button>
+      </div>
+
+      <div class="row" style="margin-bottom:12px;">
+        <input id="expTitleInput" type="text" placeholder="Expense (e.g. Sedan Cab, Homestay, Dinner)" style="flex:2;min-width:200px;" />
+        <select id="expCatSelect">
+          <option value="Cab / Transport">Cab / Transport</option>
+          <option value="Room / Stay">Room / Stay</option>
+          <option value="Meal / Food">Meal / Food</option>
+          <option value="Tickets / Entry">Tickets / Entry</option>
+        </select>
+        <input id="expAmountInput" type="number" min="1" placeholder="Amount ₹" style="width:120px;" />
+        <select id="expPaidBySelect"></select>
+        <button id="addExpenseBtn">Add Expense</button>
+      </div>
+
+      <div class="grid">
+        <div id="expenseListBox" style="background:#f8fbfa;border:1px solid var(--border);border-radius:14px;padding:12px;"></div>
+        <div id="settlementBox" style="background:#eefaf2;border:1px solid #c3e8d0;border-radius:14px;padding:12px;"></div>
+      </div>
+    </section>
+  </div>
 </main>
 
 <dialog id="driverDialog">
@@ -114,21 +245,238 @@
       <div style="color:#ffb74d;font-size:11px;">BUS BOARD / ROUTE</div>
       <div id="dlgBus" style="font-size:20px;font-weight:700;margin-top:4px;"></div>
     </div>
-    <button onclick="document.getElementById('driverDialog').close()">Close Driver Card</button>
+    <button id="closeDriverDlg">Close Driver Card</button>
+  </div>
+</dialog>
+
+<dialog id="shareDialog" style="background:#ffffff;color:#18201f;">
+  <h3 style="margin-top:0;color:var(--primary);">WhatsApp Trip Card Ready</h3>
+  <p style="font-size:13px;color:var(--muted);margin-top:0;">Copied to clipboard automatically. Tap below to open directly in WhatsApp or copy again.</p>
+  <pre id="sharePreviewPre" class="json-box" style="max-height:260px;overflow-y:auto;white-space:pre-wrap;"></pre>
+  <div class="row" style="justify-content:flex-end;margin-top:12px;">
+    <button id="copyShareAgainBtn" class="secondary">Copy Text</button>
+    <a id="waDeepLink" href="#" target="_blank" rel="noopener" style="text-decoration:none;"><button class="whatsapp" type="button">Open in WhatsApp</button></a>
+    <button id="closeShareDlg" class="secondary">Close</button>
   </div>
 </dialog>
 
 <script>
 let currentTrigger = "";
+let currentTier = "backpacker";
+let currentDelayMin = 0;
 let latestPlan = null;
+let intakeState = {};
+let awaitingConfirm = false;
+let latestIntakeJson = null;
+let latestIntakePlan = null;
+let checkedPackingIds = new Set();
+
+let splitMembers = ["You", "Arun", "Priya"];
+let offlineExpenses = [];
+
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+}
 
 async function loadStatus() {
-  const res = await fetch("/api/status");
+  try {
+    await fetch("/api/status");
+  } catch {}
+  document.getElementById("keyStatus").textContent =
+    "100% Keyless Mode • Built-in Fallback + Open-Meteo Weather";
+}
+
+function appendBubble(text, isUser) {
+  const stream = document.getElementById("chatStream");
+  const div = document.createElement("div");
+  div.className = "bubble " + (isUser ? "user" : "bot");
+  div.textContent = text;
+  stream.appendChild(div);
+  stream.scrollTop = stream.scrollHeight;
+}
+
+async function sendIntake(textOverride) {
+  const input = document.getElementById("intakeInput");
+  const msg = (textOverride ?? input.value).trim();
+  if (!msg) return;
+  if (!textOverride) input.value = "";
+  appendBubble(msg, true);
+
+  const res = await fetch("/api/intake", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: msg, state: intakeState, awaitingConfirm, tier: currentTier, delayMin: currentDelayMin })
+  });
   const data = await res.json();
-  const mapsOk = data.keys.MAPS_API_KEY === "configured";
-  document.getElementById("keyStatus").textContent = mapsOk
-    ? "Live API Keys Configured"
-    : "No Secret Keys Required • Offline & Keyless Live Weather Active";
+  intakeState = data.state || {};
+  awaitingConfirm = Boolean(data.awaitingConfirm);
+  appendBubble(data.reply, false);
+
+  if ("speechSynthesis" in window && data.reply) {
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(new SpeechSynthesisUtterance(data.reply));
+  }
+
+  if (data.status === "confirming") {
+    const stream = document.getElementById("chatStream");
+    const confirmRow = document.createElement("div");
+    confirmRow.className = "row";
+    const yesBtn = document.createElement("button");
+    yesBtn.textContent = "Yes, Plan This";
+    yesBtn.onclick = () => { confirmRow.remove(); sendIntake("yes"); };
+    confirmRow.appendChild(yesBtn);
+    stream.appendChild(confirmRow);
+    stream.scrollTop = stream.scrollHeight;
+  }
+
+  if (data.status === "confirmed" && data.intakeJson && data.plan) {
+    latestIntakeJson = data.intakeJson;
+    latestIntakePlan = data.plan;
+    renderIntakeOutput(data.intakeJson, data.plan);
+  }
+}
+
+async function recalculateIntakePlan(newTier, newDelay) {
+  if (!latestIntakeJson) return;
+  const res = await fetch("/api/intake-recalc", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ intakeJson: latestIntakeJson, tier: newTier, delayMin: newDelay })
+  });
+  const data = await res.json();
+  latestIntakePlan = data.plan;
+  renderIntakeOutput(data.intakeJson, data.plan);
+}
+
+function renderWhyAiHtml(why, uid) {
+  if (!why) return "";
+  return `
+    <div>
+      <button type="button" class="why-toggle" data-why-target="${uid}">Why AI picked this ▾</button>
+      <div id="${uid}" class="why-panel">
+        <div><strong>Reasoning:</strong> ${escapeHtml(why.summary)}</div>
+        <div style="margin-top:4px;"><strong>Trade-off:</strong> ${escapeHtml(why.tradeOff)}</div>
+        <div style="margin-top:4px;color:var(--safe);font-weight:700;">Comfort: ${escapeHtml(why.comfort)} • Night Safety: ${why.nightSafety}/100</div>
+      </div>
+    </div>
+  `;
+}
+
+function wireWhyToggles(container) {
+  container.querySelectorAll(".why-toggle").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const panel = container.querySelector("#" + btn.dataset.whyTarget);
+      if (!panel) return;
+      const open = panel.classList.toggle("open");
+      btn.textContent = open ? "Why AI picked this ▴" : "Why AI picked this ▾";
+    });
+  });
+}
+
+function renderFareTableHtml(fares, prefix) {
+  return `<table>
+    <thead><tr><th>Mode</th><th>Per Person</th><th>Group Total</th><th>Details &amp; AI Reasoning</th></tr></thead>
+    <tbody>
+      ${fares.map((f, i) => `
+        <tr class="${f.tierPick ? "highlight" : ""}">
+          <td>
+            <strong>${escapeHtml(f.mode)}</strong>
+            ${f.tierPick ? `<br><span class="badge safe">Tier Pick</span>` : (f.bestBudget ? `<br><span class="badge">Lowest Fare</span>` : "")}
+          </td>
+          <td><strong>Rs.${f.perPerson}</strong></td>
+          <td>Rs.${f.groupTotal}</td>
+          <td>
+            ${escapeHtml(f.duration)}<br>
+            <span style="color:var(--muted);font-size:12px;">${escapeHtml(f.note)}</span>
+            ${renderWhyAiHtml(f.whyPicked, `${prefix}_fare_${i}`)}
+          </td>
+        </tr>
+      `).join("")}
+    </tbody>
+  </table>`;
+}
+
+function renderRoomTableHtml(roomRents, prefix) {
+  return `
+    ${roomRents.dayTripNote ? `<p style="margin:4px 0 8px;color:var(--safe);font-size:13px;font-weight:600;">${escapeHtml(roomRents.dayTripNote)}</p>` : ""}
+    <table>
+      <thead><tr><th>Stay Type</th><th>Rent / Night</th><th>Savings</th><th>Area &amp; AI Reasoning</th></tr></thead>
+      <tbody>
+        ${roomRents.tiers.map((r, i) => `
+          <tr class="${r.tierPick ? "highlight" : ""}">
+            <td>
+              <strong>${escapeHtml(r.tier)}</strong>
+              ${r.tierPick ? `<br><span class="badge safe">Tier Pick</span>` : (r.bestValue ? `<br><span class="badge">Best Value</span>` : "")}
+            </td>
+            <td><strong>Rs.${r.rentPerNight}</strong></td>
+            <td>${r.savings > 0 ? `<span style="color:var(--safe);font-weight:700;">Save Rs.${r.savings}</span>` : "-"}</td>
+            <td>
+              ${escapeHtml(r.area)}<br>
+              <span style="color:var(--muted);font-size:12px;">${escapeHtml(r.note)}</span>
+              ${renderWhyAiHtml(r.whyPicked, `${prefix}_room_${i}`)}
+            </td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>`;
+}
+
+function renderIntakeOutput(intakeJson, plan) {
+  const area = document.getElementById("intakeResultArea");
+  area.style.display = "grid";
+  const prettyJson = JSON.stringify(intakeJson, null, 2);
+
+  area.innerHTML = `
+    <div style="border:1px solid var(--border);border-radius:14px;padding:14px;background:#f8fbfa;">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+        <strong style="color:var(--primary);">Confirmed Trip Intake (JSON)</strong>
+        <button id="copyJsonBtn" class="secondary" style="padding:6px 12px;font-size:12px;min-height:32px;">Copy JSON</button>
+      </div>
+      <div class="json-box">${escapeHtml(prettyJson)}</div>
+    </div>
+    <div style="border:1px solid var(--border);border-radius:14px;padding:14px;background:#fff;">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+        <h3 style="margin:0;">${escapeHtml(plan.title)}</h3>
+        <button id="shareIntakeCardBtn" class="whatsapp" style="min-height:36px;padding:8px 12px;">Share Trip Card</button>
+      </div>
+
+      <div class="row" style="justify-content:space-between;background:#f3f8f7;padding:8px 12px;border-radius:12px;margin-bottom:10px;">
+        <strong style="font-size:13px;">What-If Tier (${escapeHtml(plan.tier)}):</strong>
+        <div class="segmented">
+          ${["backpacker", "standard", "comfort"].map((t) => `<button class="intakeTierBtn ${plan.tier === t ? "active" : ""}" data-tier="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}
+        </div>
+        <div class="segmented">
+          ${[0, 30, 60, 120].map((d) => `<button class="intakeDelayBtn ${plan.delayMin === d ? "active" : ""}" data-delay="${d}">${d === 0 ? "On Time" : "+" + d + "m Delay"}</button>`).join("")}
+        </div>
+      </div>
+
+      ${plan.delayAlert ? `<div class="warn-box" style="margin-bottom:10px;">${escapeHtml(plan.delayAlert)}</div>` : ""}
+
+      <p style="margin:6px 0;font-weight:600;color:var(--primary);">1. Zero-Backtracking Route</p>
+      <ul style="margin:4px 0 12px;padding-left:18px;">
+        ${plan.routeSteps.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}
+      </ul>
+      <p style="margin:6px 0;font-weight:600;color:var(--primary);">2. Bus Fare vs Cab Fare &amp; Train Comparison</p>
+      ${renderFareTableHtml(plan.fareComparison, "intake")}
+      <p style="margin:12px 0 6px;font-weight:600;color:var(--primary);">3. Room Rents &amp; Stay Comparison</p>
+      ${renderRoomTableHtml(plan.roomRents, "intake")}
+      <p style="margin:12px 0 0;font-size:13.5px;"><strong>Budget Split:</strong> Transport Rs.${plan.budgetBreakdown.transportInr} • Food Rs.${plan.budgetBreakdown.foodInr} • Stay Rs.${plan.budgetBreakdown.stayInr} • Buffer Rs.${plan.budgetBreakdown.bufferInr}</p>
+      <p style="margin:6px 0 0;font-size:13px;color:var(--safe);"><strong>Safety:</strong> ${escapeHtml(plan.safetyTip)}</p>
+    </div>
+  `;
+
+  wireWhyToggles(area);
+  area.querySelectorAll(".intakeTierBtn").forEach((b) => {
+    b.addEventListener("click", () => recalculateIntakePlan(b.dataset.tier, plan.delayMin || 0));
+  });
+  area.querySelectorAll(".intakeDelayBtn").forEach((b) => {
+    b.addEventListener("click", () => recalculateIntakePlan(plan.tier || "backpacker", Number(b.dataset.delay)));
+  });
+  document.getElementById("copyJsonBtn").onclick = async () => {
+    await navigator.clipboard.writeText(prettyJson);
+    document.getElementById("copyJsonBtn").textContent = "Copied!";
+  };
+  document.getElementById("shareIntakeCardBtn").onclick = () => openShareModal(true);
 }
 
 async function refreshPlan() {
@@ -137,7 +485,10 @@ async function refreshPlan() {
   const returnHour = document.getElementById("returnHour").value;
   const budget = document.getElementById("budgetInput").value;
   const group = document.getElementById("groupInput").value;
-  const q = new URLSearchParams({ city, startHour, returnHour, budget, group, trigger: currentTrigger });
+  const q = new URLSearchParams({
+    city, startHour, returnHour, budget, group,
+    trigger: currentTrigger, tier: currentTier, delayMin: currentDelayMin
+  });
   const res = await fetch("/api/plan?" + q.toString());
   latestPlan = await res.json();
   renderPlan();
@@ -146,52 +497,223 @@ async function refreshPlan() {
 function renderPlan() {
   if (!latestPlan) return;
   const lang = document.getElementById("langSelect").value;
-  const { city, leaveByLabel, mustReturnByLabel, scheduled, totalSpend, staySavings, vehicleTip, weather } = latestPlan;
+  const { city, leaveByLabel, mustReturnByLabel, scheduled, totalSpend, staySavings, vehicleTip, weather, fareComparison, roomRents, delayAlert, packingList, survivalCard, tier } = latestPlan;
 
   document.getElementById("summaryBanner").innerHTML = `
     <div class="row" style="justify-content:space-between;">
       <div>
-        <strong>${city.name} (${city.local[lang] || city.local.ta})</strong> — Must return to <strong>${city.hub[lang] || city.hub.en}</strong> by <strong>${mustReturnByLabel}</strong>
+        <strong>${escapeHtml(city.name)} (${escapeHtml(city.local[lang] || city.local.ta)})</strong> • <strong>${escapeHtml(tier.toUpperCase())}</strong> Tier — Must return to <strong>${escapeHtml(city.hub[lang] || city.hub.en)}</strong> by <strong>${escapeHtml(mustReturnByLabel)}</strong>
       </div>
-      <span class="badge safe">Leave final stop by ${leaveByLabel} (45m buffer)</span>
+      <span class="badge safe">Leave final stop by ${escapeHtml(leaveByLabel)} (45m buffer)</span>
     </div>
+    ${delayAlert ? `<div class="warn-box" style="margin-top:10px;">${escapeHtml(delayAlert)}</div>` : ""}
   `;
 
-  document.getElementById("stopsGrid").innerHTML = scheduled.length === 0
-    ? `<div class="card">No stops fit safely inside your time/budget buffer. Adjust departure time or budget.</div>`
-    : scheduled.map((s) => `
+  const grid = document.getElementById("stopsGrid");
+  grid.innerHTML = scheduled.length === 0
+    ? `<div class="card">No stops fit safely inside your time/delay/budget buffer. Reduce delay or adjust return time.</div>`
+    : scheduled.map((s, idx) => `
       <div class="card">
         <div class="row" style="justify-content:space-between;">
-          <span class="badge">${s.startLabel} – ${s.endLabel}</span>
+          <span class="badge">${escapeHtml(s.startLabel)} – ${escapeHtml(s.endLabel)}</span>
           <span class="badge safe">Est ₹${s.totalStopCost}</span>
         </div>
         <div class="bilingual">
-          <div style="font-weight:700;">${s[lang] || s.en}</div>
-          <div style="color:var(--primary);font-weight:700;">${s.ta} • ${s.hi}</div>
+          <div style="font-weight:700;">${escapeHtml(s[lang] || s.en)}</div>
+          <div style="color:var(--primary);font-weight:700;">${escapeHtml(s.ta)} • ${escapeHtml(s.hi)}</div>
         </div>
-        <p style="font-size:13px;margin:6px 0;"><strong>Dress:</strong> ${s.dress}</p>
-        <p style="font-size:13px;margin:6px 0;color:var(--safe);"><strong>Offbeat Gem (${s.offbeat}%):</strong> ${s.gem}</p>
-        <button onclick='openDriverCard(${JSON.stringify(s)})'>Show to Driver</button>
+        <p style="font-size:13px;margin:6px 0;"><strong>Dress:</strong> ${escapeHtml(s.dress)}</p>
+        <p style="font-size:13px;margin:6px 0;color:var(--safe);"><strong>Offbeat Gem (${s.offbeat}%):</strong> ${escapeHtml(s.gem)}</p>
+        <button class="driverBtn" data-idx="${idx}">Show to Driver</button>
       </div>
     `).join("");
 
+  grid.querySelectorAll(".driverBtn").forEach((btn) => {
+    btn.addEventListener("click", () => openDriverCard(scheduled[Number(btn.dataset.idx)]));
+  });
+
+  const fareCard = document.getElementById("fareCompareCard");
+  fareCard.innerHTML = `<h3 style="margin-top:0;">Bus Fare vs Cab Fare &amp; Train (${escapeHtml(tier.toUpperCase())})</h3>${renderFareTableHtml(fareComparison, "exp")}`;
+  wireWhyToggles(fareCard);
+
+  const roomCard = document.getElementById("roomRentCard");
+  roomCard.innerHTML = `<h3 style="margin-top:0;">Room Rents (${escapeHtml(city.name)})</h3>${renderRoomTableHtml(roomRents, "exp")}`;
+  wireWhyToggles(roomCard);
+
   document.getElementById("budgetCard").innerHTML = `
-    <h3 style="margin-top:0;">Budget &amp; Transport Optimizer</h3>
+    <h3 style="margin-top:0;">Trip Budget Summary (${escapeHtml(tier.toUpperCase())})</h3>
     <p><strong>Planned Stop Spend:</strong> ₹${totalSpend}</p>
-    <p><strong>Group Ride Match:</strong> ${vehicleTip}</p>
-    <p style="color:var(--safe);font-weight:600;">Stay in outskirts (${city.stays[0].name}) to save ₹${staySavings}/night vs city center!</p>
+    <p><strong>Tier Match:</strong> ${escapeHtml(vehicleTip)}</p>
+    <p style="color:var(--safe);font-weight:600;">Outskirts stay (${escapeHtml(city.stays[0].name)}) saves ₹${staySavings}/night vs city center!</p>
   `;
 
   document.getElementById("weatherCard").innerHTML = `
-    <h3 style="margin-top:0;">Weather (${weather.source})</h3>
-    ${weather.hours.map((h) => `<div>${h.time}: <strong>${h.temp}°C</strong> (${h.rain}% rain chance)</div>`).join("")}
+    <h3 style="margin-top:0;">Weather (${escapeHtml(weather.source)})</h3>
+    ${weather.hours.map((h) => `<div>${escapeHtml(h.time)}: <strong>${h.temp}°C</strong> (${h.rain}% rain chance)</div>`).join("")}
   `;
 
-  document.getElementById("safetyScores").textContent =
-    `${city.name}: Day Safety ${city.safetyDay}/100 • Night Safety ${city.safetyNight}/100`;
+  // Packing Checklist
+  const packCard = document.getElementById("packingCard");
+  packCard.innerHTML = `
+    <h3 style="margin-top:0;">Smart Packing Checklist</h3>
+    <p style="font-size:13px;color:var(--muted);margin-top:0;">Auto-tailored for ${escapeHtml(city.name)}, your window, and ${escapeHtml(tier)} transport mode.</p>
+    ${packingList.map((p) => {
+      const checked = checkedPackingIds.has(p.id) ? "checked" : "";
+      return `<label class="checklist-item">
+        <input type="checkbox" class="packCheck" data-id="${escapeHtml(p.id)}" ${checked} />
+        <div>
+          <div style="font-weight:700;font-size:14px;">${escapeHtml(p.label)}</div>
+          <div style="font-size:12px;color:var(--muted);">${escapeHtml(p.reason)}</div>
+        </div>
+      </label>`;
+    }).join("")}
+  `;
+  packCard.querySelectorAll(".packCheck").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      if (cb.checked) checkedPackingIds.add(cb.dataset.id);
+      else checkedPackingIds.delete(cb.dataset.id);
+    });
+  });
+
+  // Offline Survival Card
+  document.getElementById("survivalCard").innerHTML = `
+    <h3 style="margin-top:0;">Offline Local Survival Card</h3>
+    <div style="margin-bottom:10px;">
+      <strong style="font-size:13px;">Emergency Helplines (One-Tap):</strong>
+      <div class="row" style="margin-top:6px;">
+        ${survivalCard.emergencyNumbers.map((e) => `<a href="tel:${escapeHtml(e.number)}" style="text-decoration:none;"><button class="danger" type="button" style="min-height:36px;padding:6px 12px;">${escapeHtml(e.label)}: ${escapeHtml(e.number)}</button></a>`).join("")}
+      </div>
+    </div>
+    <div style="margin-bottom:10px;">
+      <strong style="font-size:13px;">Recommended Bus Stands, Stays &amp; Stops (geo: / Google Maps):</strong>
+      <div style="margin-top:6px;">
+        ${survivalCard.geoLinks.map((g) => `
+          <div class="geo-card">
+            <div>
+              <div style="font-weight:700;font-size:13.5px;">${escapeHtml(g.label)}</div>
+              <div style="font-size:12px;color:var(--muted);">${escapeHtml(g.hint)}</div>
+            </div>
+            <div class="geo-links">
+              <a href="${escapeHtml(g.geoUri)}">geo:</a>
+              <a href="${escapeHtml(g.mapsUrl)}" target="_blank" rel="noopener">Maps</a>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+    <div>
+      <strong style="font-size:13px;">Common Local Phrases (Offline):</strong>
+      <div style="margin-top:6px;display:grid;gap:6px;">
+        ${survivalCard.phrases.map((ph) => `
+          <div style="background:#f8fbfa;border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:12.5px;">
+            <div><strong>${escapeHtml(ph.en)}</strong></div>
+            <div style="color:var(--primary);">${escapeHtml(ph.ta)}</div>
+            <div>${escapeHtml(ph.hi)}</div>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
+}
+
+// Offline Expense Splitter Logic
+function computeSettlements() {
+  const total = offlineExpenses.reduce((acc, e) => acc + e.amount, 0);
+  const share = splitMembers.length > 0 ? Math.round(total / splitMembers.length) : 0;
+  const balances = splitMembers.map((name) => {
+    const paid = offlineExpenses.filter((e) => e.paidBy === name).reduce((a, e) => a + e.amount, 0);
+    return { name, paid, net: paid - share };
+  });
+  const debtors = balances.filter((b) => b.net < 0).map((b) => ({ name: b.name, amt: -b.net }));
+  const creditors = balances.filter((b) => b.net > 0).map((b) => ({ name: b.name, amt: b.net }));
+  const transfers = [];
+  let di = 0, ci = 0;
+  while (di < debtors.length && ci < creditors.length) {
+    const t = Math.min(debtors[di].amt, creditors[ci].amt);
+    if (t > 0) transfers.push({ from: debtors[di].name, to: creditors[ci].name, amount: t });
+    debtors[di].amt -= t;
+    creditors[ci].amt -= t;
+    if (debtors[di].amt <= 0) di++;
+    if (creditors[ci].amt <= 0) ci++;
+  }
+  return { total, share, balances, transfers };
+}
+
+function renderExpenseSplitter() {
+  const sel = document.getElementById("expPaidBySelect");
+  const prev = sel.value;
+  sel.innerHTML = splitMembers.map((m) => `<option value="${escapeHtml(m)}">Paid by ${escapeHtml(m)}</option>`).join("");
+  if (splitMembers.includes(prev)) sel.value = prev;
+
+  const { total, share, transfers } = computeSettlements();
+  document.getElementById("splitTotalBadge").textContent = `Total: ₹${total} (₹${share}/head)`;
+
+  const listBox = document.getElementById("expenseListBox");
+  listBox.innerHTML = `<strong style="display:block;margin-bottom:6px;">Logged Shared Expenses (${offlineExpenses.length})</strong>` +
+    (offlineExpenses.length === 0
+      ? `<p style="margin:0;color:var(--muted);font-size:13px;">No expenses logged yet. Add a shared cab, room, or meal above.</p>`
+      : offlineExpenses.map((e, idx) => `
+          <div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px;">
+            <span><strong>${escapeHtml(e.title)}</strong> (${escapeHtml(e.category)}) • ${escapeHtml(e.paidBy)} paid <strong>₹${e.amount}</strong></span>
+            <button type="button" class="secondary delExpBtn" data-idx="${idx}" style="min-height:28px;padding:4px 8px;font-size:12px;">Remove</button>
+          </div>
+        `).join(""));
+
+  listBox.querySelectorAll(".delExpBtn").forEach((b) => {
+    b.addEventListener("click", () => {
+      offlineExpenses.splice(Number(b.dataset.idx), 1);
+      renderExpenseSplitter();
+    });
+  });
+
+  const settleBox = document.getElementById("settlementBox");
+  settleBox.innerHTML = `<strong style="display:block;margin-bottom:6px;color:var(--safe);">Who Owes Whom</strong>` +
+    (offlineExpenses.length === 0
+      ? `<p style="margin:0;color:var(--muted);font-size:13px;">Add expenses to see instant pairwise settlements.</p>`
+      : transfers.length === 0
+        ? `<p style="margin:0;color:var(--safe);font-weight:700;">All settled evenly!</p>`
+        : transfers.map((t) => `<div style="font-size:14px;font-weight:700;padding:4px 0;">• ${escapeHtml(t.from)} owes ${escapeHtml(t.to)}: ₹${t.amount}</div>`).join(""));
+}
+
+function buildWhatsAppSummary(fromIntake) {
+  const { total, transfers } = computeSettlements();
+  const lines = ["*TourMate AI — Trip Card*"];
+  if (fromIntake && latestIntakePlan) {
+    lines.push(`${latestIntakePlan.title} (${latestIntakePlan.tier.toUpperCase()} Mode)`);
+    if (latestIntakePlan.delayAlert) lines.push(latestIntakePlan.delayAlert);
+    lines.push("", "*Route Steps:*");
+    latestIntakePlan.routeSteps.forEach((s) => lines.push("• " + s));
+    const tf = latestIntakePlan.fareComparison.find((f) => f.tierPick) || latestIntakePlan.fareComparison[0];
+    lines.push("", `*Fare Pick:* ${tf.mode} — ₹${tf.perPerson}/person (₹${tf.groupTotal} total)`);
+  } else if (latestPlan) {
+    lines.push(`${latestPlan.city.name} Plan (${latestPlan.tier.toUpperCase()} Mode)`);
+    lines.push(`Return Alert: Leave final stop by *${latestPlan.leaveByLabel}* (45m buffer before ${latestPlan.mustReturnByLabel} at ${latestPlan.city.hub.en})`);
+    if (latestPlan.delayAlert) lines.push(latestPlan.delayAlert);
+    lines.push("", "*Stops:*");
+    latestPlan.scheduled.forEach((s, i) => lines.push(`${i + 1}. ${s.startLabel}-${s.endLabel} • ${s.en} (${s.ta})`));
+    const tf = latestPlan.fareComparison.find((f) => f.tierPick) || latestPlan.fareComparison[0];
+    const tr = latestPlan.roomRents.tiers.find((r) => r.tierPick) || latestPlan.roomRents.tiers[1];
+    lines.push("", `*Fare & Stay Pick (${latestPlan.tier}):*`, `• Transit: ${tf.mode} — ₹${tf.perPerson}/person`, `• Stay: ${tr.tier} — ₹${tr.rentPerNight}/night`);
+  }
+  if (offlineExpenses.length > 0) {
+    lines.push("", `*Group Split (Total ₹${total}):*`);
+    if (transfers.length === 0) lines.push("• All settled!");
+    else transfers.forEach((t) => lines.push(`• ${t.from} owes ${t.to}: ₹${t.amount}`));
+  }
+  lines.push("", "Emergency: 112 | Women: 181 | TourMate AI Offline Survival Ready");
+  return lines.join("\n");
+}
+
+function openShareModal(fromIntake) {
+  const txt = buildWhatsAppSummary(fromIntake);
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+  document.getElementById("sharePreviewPre").textContent = txt;
+  document.getElementById("waDeepLink").href = `https://wa.me/?text=${encodeURIComponent(txt)}`;
+  document.getElementById("shareDialog").showModal();
 }
 
 function openDriverCard(stop) {
+  if (!stop) return;
   const lang = document.getElementById("langSelect").value;
   document.getElementById("dlgLocal").textContent = stop.ta;
   document.getElementById("dlgUser").textContent = stop[lang] || stop.en;
@@ -199,19 +721,101 @@ function openDriverCard(stop) {
   document.getElementById("driverDialog").showModal();
 }
 
+document.getElementById("closeDriverDlg").addEventListener("click", () => document.getElementById("driverDialog").close());
+document.getElementById("closeShareDlg").addEventListener("click", () => document.getElementById("shareDialog").close());
+document.getElementById("copyShareAgainBtn").addEventListener("click", async () => {
+  await navigator.clipboard.writeText(document.getElementById("sharePreviewPre").textContent);
+  document.getElementById("copyShareAgainBtn").textContent = "Copied!";
+});
+document.getElementById("shareTripCardBtn").addEventListener("click", () => openShareModal(false));
+
 document.getElementById("planBtn").addEventListener("click", () => { currentTrigger = ""; refreshPlan(); });
 document.getElementById("langSelect").addEventListener("change", renderPlan);
 document.querySelectorAll(".replanBtn").forEach((btn) => {
   btn.addEventListener("click", () => { currentTrigger = btn.dataset.trigger; refreshPlan(); });
 });
+
+document.querySelectorAll(".tierBtn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    currentTier = btn.dataset.tier;
+    document.querySelectorAll(".tierBtn").forEach((b) => b.classList.toggle("active", b === btn));
+    refreshPlan();
+  });
+});
+
+document.querySelectorAll(".delayBtn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    currentDelayMin = Number(btn.dataset.delay);
+    document.querySelectorAll(".delayBtn").forEach((b) => b.classList.toggle("active", b === btn));
+    refreshPlan();
+  });
+});
+
+document.querySelectorAll(".resultTabBtn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".resultTabBtn").forEach((b) => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === btn.dataset.tab));
+  });
+});
+
+document.getElementById("updateMembersBtn").addEventListener("click", () => {
+  const parsed = document.getElementById("splitMembersInput").value.split(",").map((s) => s.trim()).filter(Boolean);
+  if (parsed.length >= 2) {
+    splitMembers = Array.from(new Set(parsed));
+    renderExpenseSplitter();
+  }
+});
+
+document.getElementById("addExpenseBtn").addEventListener("click", () => {
+  const amt = Number(document.getElementById("expAmountInput").value);
+  if (!amt || amt <= 0) return;
+  const cat = document.getElementById("expCatSelect").value;
+  const title = document.getElementById("expTitleInput").value.trim() || cat;
+  const paidBy = document.getElementById("expPaidBySelect").value || splitMembers[0];
+  offlineExpenses.push({ title, category: cat, amount: Math.round(amt), paidBy });
+  document.getElementById("expTitleInput").value = "";
+  document.getElementById("expAmountInput").value = "";
+  renderExpenseSplitter();
+});
+
+document.getElementById("sendIntakeBtn").addEventListener("click", () => sendIntake());
+document.getElementById("intakeInput").addEventListener("keydown", (e) => { if (e.key === "Enter") sendIntake(); });
+document.querySelectorAll(".quickSample").forEach((btn) => {
+  btn.addEventListener("click", () => sendIntake(btn.dataset.text));
+});
+document.getElementById("resetIntakeBtn").addEventListener("click", () => {
+  intakeState = {};
+  awaitingConfirm = false;
+  latestIntakeJson = null;
+  latestIntakePlan = null;
+  document.getElementById("intakeResultArea").style.display = "none";
+  document.getElementById("chatStream").innerHTML =
+    `<div class="bubble bot">Namaste / Vanakkam! Tell me your starting city, destination, timing, budget, and preferred language. Works completely without secret keys or sign-in.</div>`;
+});
+document.getElementById("micBtn").addEventListener("click", () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    alert("Browser speech recognition unavailable here—type your trip details in the box!");
+    return;
+  }
+  const rec = new SR();
+  const l = document.getElementById("langSelect").value;
+  rec.lang = l === "ta" ? "ta-IN" : l === "hi" ? "hi-IN" : "en-IN";
+  rec.onresult = (ev) => {
+    const txt = ev.results?.[0]?.[0]?.transcript || "";
+    if (txt) sendIntake(txt);
+  };
+  rec.start();
+});
 document.getElementById("speakBtn").addEventListener("click", () => {
   if (!latestPlan || !("speechSynthesis" in window)) return;
-  const text = `TourMate plan for ${latestPlan.city.name}. Leave your final stop by ${latestPlan.leaveByLabel} to catch your transport before ${latestPlan.mustReturnByLabel}.`;
+  const text = `TourMate plan for ${latestPlan.city.name} in ${latestPlan.tier} tier. Leave your final stop by ${latestPlan.leaveByLabel} to catch your transport before ${latestPlan.mustReturnByLabel}.`;
   window.speechSynthesis.cancel();
   window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
 });
 
 loadStatus();
+renderExpenseSplitter();
 refreshPlan();
 </script>
 </body>

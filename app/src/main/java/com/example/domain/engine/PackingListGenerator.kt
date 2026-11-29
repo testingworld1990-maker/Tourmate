@@ -12,7 +12,9 @@ class PackingListGenerator @Inject constructor() {
         cityId: String,
         mode: TripMode,
         interests: List<String>,
-        rainLikely: Boolean
+        rainLikely: Boolean,
+        durationLabel: String = "",
+        transportMode: String = ""
     ): List<PackingItem> {
         val items = mutableListOf(
             PackingItem("id_doc", "Govt ID & Digital Bus/Train Ticket", "Required for check-in and TNSTC/IRCTC boarding"),
@@ -37,8 +39,25 @@ class PackingListGenerator @Inject constructor() {
             items += PackingItem("shoes", "Grip Walking Shoes & Water Bottle", "Comfort for forest trails and hill steps")
         }
 
-        if (mode == TripMode.MULTI_DAY) {
+        val lowerMode = transportMode.lowercase()
+        when {
+            lowerMode.contains("bus") || lowerMode.contains("train") -> {
+                items += PackingItem("transit_comfort", "Light Neck Pillow & Earplugs", "Comfortable rest on express $transportMode rides")
+            }
+            lowerMode.contains("two") || lowerMode.contains("bike") || lowerMode.contains("scooter") -> {
+                items += PackingItem("rider_gear", "Driving Licence, UV Sleeves & Sunglasses", "Safe & sun-protected two-wheeler sightseeing")
+            }
+            lowerMode.contains("cab") || lowerMode.contains("car") || lowerMode.contains("tempo") -> {
+                items += PackingItem("car_kit", "12V USB Car Charger & Motion Mint", "Convenient cab charging & ghat road comfort")
+            }
+        }
+
+        val isMultiDay = mode == TripMode.MULTI_DAY || durationLabel.contains("day", ignoreCase = true) && !durationLabel.startsWith("1 ")
+        if (isMultiDay) {
             items += PackingItem("medkit", "Basic Motion Sickness & First-Aid Kit", "Essential for hairpin bends and multi-day trips")
+            items += PackingItem("toiletry", "Compact Toiletry Pouch & Quick-Dry Towel", "Handy for budget dorms and outskirts homestays")
+        } else {
+            items += PackingItem("daypack", "Light Sling / Daypack + 1L Bottle", "Hands-free hopping for ${durationLabel.ifBlank { "short day" }} window")
         }
 
         return items

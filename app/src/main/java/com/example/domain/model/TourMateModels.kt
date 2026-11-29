@@ -370,6 +370,61 @@ data class ChatMessage(
     val timestampMillis: Long = System.currentTimeMillis()
 )
 
+enum class WhatIfBudgetTier(val label: String, val tagline: String) {
+    BACKPACKER("Backpacker", "Lowest fares & dorms/outskirts"),
+    STANDARD("Standard", "Balanced train/bus & lodges"),
+    COMFORT("Comfort", "Private cab & central AC stays")
+}
+
+data class WhyPickedDetail(
+    val summary: String = "",
+    val costVsTimeTradeOff: String = "",
+    val comfortLevel: String = "",
+    val nightSafetyScore: Int = 82
+)
+
+data class FareComparisonItem(
+    val modeName: String,
+    val farePerPersonInr: Int,
+    val totalGroupFareInr: Int,
+    val estDurationLabel: String,
+    val bestForNote: String,
+    val isBestBudget: Boolean = false,
+    val isRecommendedForTier: Boolean = isBestBudget,
+    val whyPicked: WhyPickedDetail = WhyPickedDetail()
+)
+
+data class RoomRentTier(
+    val tierName: String,
+    val areaLabel: String,
+    val rentPerNightInr: Int,
+    val savingsVsCenterInr: Int,
+    val highlightNote: String,
+    val isBestValue: Boolean = false,
+    val isRecommendedForTier: Boolean = isBestValue,
+    val whyPicked: WhyPickedDetail = WhyPickedDetail()
+)
+
+data class PairwiseSettlement(
+    val fromName: String,
+    val toName: String,
+    val amountInr: Int
+)
+
+data class GeoLinkTarget(
+    val label: String,
+    val areaHint: String,
+    val latitude: Double,
+    val longitude: Double
+)
+
+data class DelaySimulationResult(
+    val itinerary: Itinerary,
+    val delayMinutes: Int,
+    val trimmedStopNames: List<String>,
+    val preservedLeaveByMinute: Int
+)
+
 sealed interface UiState<out T> {
     data object Loading : UiState<Nothing>
     data class Success<T>(val data: T) : UiState<T>

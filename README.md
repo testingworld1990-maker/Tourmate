@@ -33,8 +33,7 @@ Then open **http://localhost:3000** in your browser.
 
 ## 3. Environment Variables & Android Setup
 
-- `.env.example` contains placeholder variables (`MAPS_API_KEY`, `YOUTUBE_API_KEY`).
-- The app **starts and compiles cleanly without a `.env` file** using seeded intelligence for Coimbatore, Kodaikanal, and Madurai plus keyless Open-Meteo weather.
+- TourMate AI requires **no environment variables or API keys** (`.env.example` has zero required secrets) and runs 100% with built-in fallback data for Coimbatore, Kodaikanal, and Madurai plus keyless Open-Meteo weather.
 - Optional Android build & test commands:
   ```bash
   gradle :app:assembleDebug

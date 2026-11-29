@@ -103,6 +103,22 @@ object ExternalIntentHelper {
         runCatching { context.startActivity(intent) }
     }
 
+    fun openGeoLocation(context: Context, lat: Double, lng: Double, label: String) {
+        val encoded = Uri.encode(label)
+        val geoIntent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lng?q=$lat,$lng($encoded)"))
+        val webMapsIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.google.com/?q=$lat,$lng"))
+        runCatching { context.startActivity(geoIntent) }
+            .onFailure {
+                runCatching { context.startActivity(webMapsIntent) }
+                    .onFailure { Toast.makeText(context, "Map app unavailable for $label ($lat, $lng)", Toast.LENGTH_SHORT).show() }
+            }
+    }
+
+    fun copyToClipboard(context: Context, label: String, text: String) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+        clipboard?.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
+    }
+
     fun shareTextRecap(context: Context, title: String, content: String) {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
@@ -110,5 +126,24 @@ object ExternalIntentHelper {
             putExtra(Intent.EXTRA_TEXT, content)
         }
         runCatching { context.startActivity(Intent.createChooser(intent, "Share TourMate Recap")) }
+    }
+
+    fun shareTripCardToWhatsApp(context: Context, summaryText: String) {
+        copyToClipboard(context, "TourMate Trip Card", summaryText)
+        val whatsappIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            setPackage("com.whatsapp")
+            putExtra(Intent.EXTRA_TEXT, summaryText)
+        }
+        runCatching { context.startActivity(whatsappIntent) }
+            .onFailure {
+                val genericIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "TourMate AI Trip Card")
+                    putExtra(Intent.EXTRA_TEXT, summaryText)
+                }
+                runCatching { context.startActivity(Intent.createChooser(genericIntent, "Share Trip Card (Copied to Clipboard)")) }
+                    .onFailure { Toast.makeText(context, "Trip Card copied to clipboard!", Toast.LENGTH_LONG).show() }
+            }
     }
 }
